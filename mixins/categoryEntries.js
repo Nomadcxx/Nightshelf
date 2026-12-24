@@ -3,6 +3,9 @@ import { resolveViewState } from '@/utils/appStates'
 /** The books behind the category screens, kept in step with the current library. */
 export default {
   computed: {
+    libraryId() {
+      return this.$store.getters['libraries/getCurrentLibrary']?.id
+    },
     entries() {
       return this.$store.state.categories.entries
     },
@@ -17,9 +20,10 @@ export default {
     }
   },
   watch: {
-    '$store.state.libraries.currentLibraryId'() {
-      if (this.$store.getters['libraries/getCurrentLibraryMediaType'] === 'book') this.loadCategories()
-      else this.$router.replace('/bookshelf')
+    // Also changes when a connection is made after opening offline.
+    libraryId(id) {
+      if (this.$store.getters['libraries/getCurrentLibraryMediaType'] === 'podcast') this.$router.replace('/bookshelf')
+      else if (id) this.loadCategories()
     }
   },
   methods: {

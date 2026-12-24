@@ -1,64 +1,88 @@
-import { categoriesOf } from '@/utils/categories'
+import { categoriesOf, clueIn, placeUnsorted } from '@/utils/categories'
+import { clearSaved, getSaved, save } from '@/utils/savedBooks'
 
 const PAGE_SIZE = 500
 /** Read before the full pages on a first visit, so a slow connection still shows something soon. */
 const PREVIEW_SIZE = 100
 /** Coming back within this time shows what was read before without asking again. */
 const FRESH_MS = 5 * 60 * 1000
+/** Added and removed books are noticed on any visit. Edited ones only by reading everything again, which this limits. */
+const REREAD_MS = 6 * 60 * 60 * 1000
 
-/** Every book in the current library with the categories it falls in, read when first browsed. */
+/** What is kept of a book: all a card needs, and what its longest field gave away. */
+function slim(item) {
+  const { path, relPath, media, ...rest } = item
+  const { description, ...metadata } = media.metadata
+  return { item: { ...rest, media: { ...media, metadata } }, clue: clueIn(media.metadata) }
+}
+
+const sorted = (books) => Object.freeze(placeUnsorted(books.map((book) => ({ ...book, categories: categoriesOf({ genres: book.item.media.metadata.genres, tags: book.item.media.tags }) }))))
+
+/** Every book in the current library with the categories it falls in, worked out on the phone. */
 export const state = () => ({
   libraryId: null,
   /** Frozen: thousands of books that only ever change all together. */
   entries: Object.freeze([]),
   isLoading: false,
   error: null,
-  loadedAt: 0
+  loadedAt: 0,
+  /** When every book was last read, which a saved list brings with it. */
+  readAt: 0
 })
 
 export const actions = {
   /** The server only filters by one exact genre, so grouping has to be done here, over all books. */
   async load({ state, commit, rootState }, { force = false } = {}) {
-    const libraryId = rootState.libraries.currentLibraryId
-    if (!libraryId) return
-    const isSame = state.libraryId === libraryId
+    // Until the server has answered there may be no current library, only the one saved last.
+    const current = rootState.libraries.currentLibraryId
+    const isSame = !!current && state.libraryId === current
     if (isSame && !force && (state.isLoading || Date.now() - state.loadedAt < FRESH_MS)) return
 
-    commit('start', { libraryId, keep: isSame })
+    if (!isSame && (current || !state.entries.length)) {
+      commit('start', { libraryId: current || null, keep: false })
+      const saved = await getSaved(current)
+      if (state.libraryId !== (current || null)) return
+      if (saved) commit('restore', { ...saved, entries: sorted(saved.books) })
+    }
+    if (!current || !rootState.user.user) return commit('wait')
+
+    const libraryId = current
+    commit('start', { libraryId, keep: true })
+    const read = (limit, page) => this.$nativeHttp.get(`/api/libraries/${libraryId}/items?minified=1&sort=addedAt&desc=1&limit=${limit}&page=${page}`)
     // A first read fills the page as it goes; a refresh swaps in at the end.
     const showProgress = !state.entries.length
-    const read = async (limit, page) => {
-      const { results, total } = await this.$nativeHttp.get(`/api/libraries/${libraryId}/items?minified=1&sort=addedAt&desc=1&limit=${limit}&page=${page}`)
-      const entries = results.map((item) => {
-        const { metadata, tags } = item.media
-        const categories = categoriesOf({ genres: metadata.genres, tags })
-        // The longest field by far, and nothing here shows it.
-        delete metadata.description
-        return { item, categories }
-      })
-      return { entries, total }
-    }
     try {
       if (showProgress) {
-        const { entries, total } = await read(PREVIEW_SIZE, 0)
+        const { results } = await read(PREVIEW_SIZE, 0)
         if (state.libraryId !== libraryId) return
-        const isLast = entries.length >= total
-        commit('setEntries', { entries: Object.freeze(entries), isLast })
-        if (isLast) return
+        commit('show', sorted(results.map(slim)))
+      } else if (!force && Date.now() - state.readAt < REREAD_MS) {
+        const { results, total } = await read(1, 0)
+        if (state.libraryId !== libraryId) return
+        if (total === state.entries.length && results[0]?.addedAt === state.entries[0].item.addedAt) return commit('finish', state.readAt)
       }
-      const all = []
+      const books = []
       for (let page = 0; ; page++) {
-        const { entries, total } = await read(PAGE_SIZE, page)
+        const { results, total } = await read(PAGE_SIZE, page)
         if (state.libraryId !== libraryId) return
-        all.push(...entries)
-        const isLast = !entries.length || all.length >= total
-        if (showProgress || isLast) commit('setEntries', { entries: Object.freeze([...all]), isLast })
-        if (isLast) return
+        books.push(...results.map(slim))
+        const isLast = !results.length || books.length >= total
+        if (showProgress || isLast) commit('show', sorted(books))
+        if (isLast) break
       }
+      const readAt = Date.now()
+      commit('finish', readAt)
+      await save({ libraryId, books, readAt })
     } catch (error) {
       console.error('[categories] Failed to load books', error)
       if (state.libraryId === libraryId) commit('fail', error)
     }
+  },
+  /** On signing out: the next person to sign in may not be allowed the same books. */
+  async forget({ commit }) {
+    commit('start', { libraryId: null, keep: false })
+    commit('wait')
+    await clearSaved()
   }
 }
 
@@ -67,16 +91,28 @@ export const mutations = {
     if (!keep) {
       state.entries = Object.freeze([])
       state.loadedAt = 0
+      state.readAt = 0
     }
     state.libraryId = libraryId
     state.isLoading = true
     state.error = null
   },
-  setEntries(state, { entries, isLast }) {
+  restore(state, { libraryId, entries, readAt }) {
+    state.libraryId = libraryId
     state.entries = entries
-    if (!isLast) return
+    state.readAt = readAt
+  },
+  show(state, entries) {
+    state.entries = entries
+  },
+  finish(state, readAt) {
     state.isLoading = false
     state.loadedAt = Date.now()
+    state.readAt = readAt
+  },
+  /** Nothing to ask yet; the pages load again once there is a library. */
+  wait(state) {
+    state.isLoading = false
   },
   fail(state, error) {
     state.isLoading = false

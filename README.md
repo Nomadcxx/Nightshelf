@@ -36,7 +36,7 @@ Night and Black. Black is genuinely `#000000`, so the pixels are off rather than
 
 - **Resume from Home**: the book you are part-way through fills the first screen in its cover's colours, with play, jump and sleep timer controls
 - **The wave**: progress is a wave across the full width, between the cover and the controls
-- **Categories**: browse by subject. Nightshelf reads the genres and tags on your server and sorts them into one fixed list, so "SciFi" and "Science Fiction & Fantasy" land together
+- **Categories**: browse by subject. sorted on the phone into one fixed list, so "SciFi" and "Science Fiction & Fantasy" land together
 - **Long press**: hold a cover for 420ms and it lifts, with that item's actions underneath
 - **Two dark themes**, Night and Black for OLED screens
 - **Library switching**: pick a library from More, or on first connect. Upstream renders the picker but never opens it
@@ -45,11 +45,11 @@ Night and Black. Black is genuinely `#000000`, so the pixels are off rather than
 - **Keyboard and TalkBack**: shelf cards take focus and answer to Enter or Space; the long-press panel traps focus and restores it on close
 - **Android Auto**: four defects fixed, including one that truncated every library at 100 items
 
-## Categories and your library's metadata
+## Categories
 
-Categories are only as good as the genres on your server. A book whose genre is missing, or just says "Audiobook", is listed under Unsorted.
+Categories work with your library as it is. There is nothing to install or change on your Audiobookshelf server: Nightshelf reads your list of books and does the sorting on the phone. When a book's genre says nothing useful, it goes by the title, the description and the author's other books. What is left is listed under Unsorted. The list is saved on the phone, so Categories also opens without a connection.
 
-To fix a whole library at once, try [LibraForge](https://github.com/coconautilus17/LibraForge), a separate project that looks books up on Audible and other sources and shows each change before it writes anything. Back up your Audiobookshelf server first. Audiobookshelf's own Match all is quicker, but takes the first result it finds, so check what it changed.
+Better genres on the server do make for better categories. If you would like to tidy them, [LibraForge](https://github.com/coconautilus17/LibraForge) is a separate project that looks books up on Audible and other sources and shows each change before it writes anything. Back up your server first.
 
 ## Install
 

@@ -487,6 +487,6 @@
   "LabelCategories": "Categories",
   "LabelCategoriesCount": "{0} categories",
   "LabelUnsorted": "Unsorted",
-  "MessageUnsortedBooks": "These books have no genre that says what they are about. Add one on your Audiobookshelf server and they will move to the right category. For a whole library, a tool such as LibraForge can fill them in.",
+  "MessageUnsortedBooks": "Nightshelf couldn't tell what these are about. They still play, sort and show up in search like any other book.",
   "MessageNoCategories": "No books to sort yet"
 }

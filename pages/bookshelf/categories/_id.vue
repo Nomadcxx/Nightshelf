@@ -12,7 +12,7 @@
 
     <div ref="grid" class="ns-category-grid" :style="{ gridTemplateColumns: `repeat(${columns}, ${width}px)` }">
       <div v-for="(book, index) in shownBooks" :key="book.id" :style="{ height: `${height + 84}px` }">
-        <cards-lazy-book-card :index="index" :book-mount="book" :width="width" :height="height" :book-cover-aspect-ratio="aspectRatio" />
+        <cards-lazy-book-card :index="index" :book-mount="withDownload(book)" :width="width" :height="height" :book-cover-aspect-ratio="aspectRatio" />
       </div>
     </div>
     <div v-if="shownBooks.length < books.length" ref="more" class="h-1" />
@@ -36,7 +36,7 @@ const ORDER = { added: null, title: field('titleIgnorePrefix'), author: field('a
 export default {
   mixins: [categoryEntries],
   data() {
-    return { limit: STEP, gridWidth: 0, showSort: false }
+    return { limit: STEP, gridWidth: 0, showSort: false, downloads: null }
   },
   computed: {
     categoryId() {
@@ -69,7 +69,7 @@ export default {
       return ORDER[this.sort] ? books.sort(ORDER[this.sort]) : books
     },
     shownBooks() {
-      return this.gridWidth ? this.books.slice(0, this.limit) : []
+      return this.gridWidth && this.downloads ? this.books.slice(0, this.limit) : []
     },
     aspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
@@ -93,6 +93,11 @@ export default {
     }
   },
   methods: {
+    /** A downloaded book shows its mark, and opens without a connection. */
+    withDownload(book) {
+      const localLibraryItem = this.downloads.get(book.id)
+      return localLibraryItem ? { ...book, localLibraryItem } : book
+    },
     replaceQuery(change) {
       this.limit = STEP
       this.scroller().scrollTop = 0
@@ -120,16 +125,19 @@ export default {
     this.returnTo = last?.path === this.$route.fullPath ? last : null
     if (this.returnTo) this.limit = this.returnTo.limit
   },
-  mounted() {
+  async mounted() {
+    this.path = this.$route.fullPath
     this.observer = new IntersectionObserver(([end]) => end.isIntersecting && (this.limit += STEP), { root: this.scroller(), rootMargin: '800px' })
     this.resizeObserver = new ResizeObserver(this.measure)
     this.resizeObserver.observe(this.$refs.grid)
     this.measure()
+    const local = await this.$db.getLocalLibraryItems('book').catch(() => [])
+    if (this._isDestroyed) return
+    this.downloads = new Map((local || []).map((item) => [item.libraryItemId, item]))
     this.$nextTick(() => {
       if (this.returnTo) this.scroller().scrollTop = this.returnTo.scrollTop
       this.watchEnd()
     })
-    this.path = this.$route.fullPath
   },
   updated() {
     if (this.$route.name === 'bookshelf-categories-id') this.path = this.$route.fullPath

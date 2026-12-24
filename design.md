@@ -89,8 +89,9 @@ Bottom bar: Home, Library, Search, Downloads, More. Library has its own row for 
 categories, series, authors, collections and playlists.
 
 Categories are a fixed list (`utils/categories.js`), not the library's genre labels, which
-are free text and rarely agree. Rules place each book by its genres and tags; a book with
-nothing to go on is shown under Unsorted. Phones held sideways put the cover on the
+are free text and rarely agree. Rules place each book by its genres and tags, then its own
+words, then its author's other books; the rest are shown under Unsorted. All of it happens on
+the phone, with the library as it is: never ask people to tidy their server first. Phones held sideways put the cover on the
 left and the controls on the right.
 
 ## Motion

@@ -151,6 +151,58 @@ const IN_CONTEXT = [
   { match: /^((action|accion)( [&y] (adventure|aventura))?|adventure|aventura|aventure)$/, otherwise: 'fiction/action-adventure' }
 ]
 
+/** Words that give a subject away in a title or description, for books whose genre says nothing. */
+const CLUES = [
+  ['sci-fi-fantasy', /\b(sci-?fi|science[- ]fiction|space opera|starships?|spaceships?|galax(?:y|ies)|interstellar|aliens?|androids?|cyborgs?|litrpg|gamelit|wizards?|sorcer(?:er|y|ess)|mages?|dragons?|elves|elven|vampires?|werewol(?:f|ves)|necromancers?|demons?|dungeons?|magical?|space marines?|warhammer|horus heresy|primarchs?|terraform\w*|warp drive|post-apocalyptic|dystopian?)\b/gi],
+  ['history', /\b(world war|history of|historian|\d{2}th[- ]century|cold war|civil war|third reich|soviet|nazi|medieval|ancient (?:rome|greece|egypt))\b/gi],
+  ['politics-society', /\b(politic(?:s|al)|geopolitic\w*|democracy|liberalism|conservati(?:ve|sm)|ideolog\w+|capitalism|foreign policy|sociolog\w+)\b/gi],
+  ['mystery-thriller', /\b(thriller|detective|serial killer|murder|cia|fbi|homicide|conspiracy)\b/gi],
+  ['philosophy-religion', /\b(philosoph\w+|theolog\w+|christianity|stoic\w*|existential\w*|metaphysic\w*)\b/gi],
+  ['business-money', /\b(economics?|economists?|entrepreneurs?|investors?|wall street)\b/gi],
+  ['science-technology', /\b(physicists?|physics|biolog\w+|neuroscien\w+|evolutionary|mathematic\w+)\b/gi],
+  ['health-growth', /\b(self-help|mental health|anxiety|habits|psycholog(?:y|ist)|well-?being|therapy)\b/gi]
+]
+
+/**
+ * The subject a book's own words point to, or null. Starships are rarely in a
+ * book about anything else, so one such word is enough; the rest need two, and
+ * more than any other subject has.
+ */
+export function clueIn({ title, subtitle, description, authorName, seriesName } = {}) {
+  const text = [title, subtitle, authorName, seriesName, description].filter(Boolean).join(' ')
+  const found = CLUES.map(([id, words]) => ({ id, count: new Set((text.match(words) || []).map((word) => word.toLowerCase())).size })).sort((a, b) => b.count - a.count)
+  const [first, second] = found
+  if (first.count <= second.count) return null
+  return first.count >= (first.id === 'sci-fi-fantasy' ? 1 : 2) ? first.id : null
+}
+
+const authorOf = ({ item }) => (item.media?.metadata?.authorName || '').split(',')[0].toLowerCase().replace(/[^\p{L}]/gu, '')
+
+/**
+ * Finds a place for the unsorted: by the book's own words, else with the rest
+ * of its author's books when at least two are sorted and most of them agree.
+ * @param {{ item: object, categories: string[], clue: string | null }[]} entries
+ */
+export function placeUnsorted(entries) {
+  const authors = new Map()
+  for (const entry of entries) {
+    const author = authorOf(entry)
+    if (!author || entry.categories[0] === UNSORTED) continue
+    if (!authors.has(author)) authors.set(author, { books: 0, counts: new Map() })
+    const known = authors.get(author)
+    known.books++
+    for (const id of entry.categories) if (!id.includes('/')) known.counts.set(id, (known.counts.get(id) || 0) + 1)
+  }
+  return entries.map((entry) => {
+    if (entry.categories[0] !== UNSORTED) return entry
+    if (entry.clue) return { ...entry, categories: [entry.clue] }
+    const known = authors.get(authorOf(entry))
+    if (!known || known.books < 2) return entry
+    const usual = [...known.counts].filter(([, count]) => count / known.books >= 0.75).map(([id]) => id)
+    return usual.length ? { ...entry, categories: usual } : entry
+  })
+}
+
 /** Every category id, and "category/topic" id, that a book belongs to. */
 export function categoriesOf({ genres, tags } = {}) {
   const found = new Set()

@@ -135,7 +135,7 @@ export const actions = {
       console.error('Error opening browser', error)
     }
   },
-  async logout({ state, commit }, logoutFromServer = false) {
+  async logout({ state, commit, dispatch }, logoutFromServer = false) {
     // Logging out from server deletes the session so the refresh token is no longer valid
     // Currently this is not being used to support switching servers without logging back in (assuming refresh token is still valid)
     // We may want to make this change in the future
@@ -158,6 +158,7 @@ export const actions = {
     await this.$db.logout()
     this.$socket.logout()
     this.$localStore.removeLastLibraryId()
+    await dispatch('categories/forget', null, { root: true })
     commit('logout')
     commit('libraries/setCurrentLibrary', null, { root: true })
     await AbsLogger.info({ tag: 'user', message: `Logged out from server ${serverName}` })
