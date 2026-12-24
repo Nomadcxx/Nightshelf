@@ -1,6 +1,8 @@
 import { categoriesOf } from '@/utils/categories'
 
 const PAGE_SIZE = 500
+/** Read before the full pages on a first visit, so a slow connection still shows something soon. */
+const PREVIEW_SIZE = 100
 /** Coming back within this time shows what was read before without asking again. */
 const FRESH_MS = 5 * 60 * 1000
 
@@ -23,21 +25,34 @@ export const actions = {
     if (isSame && !force && (state.isLoading || Date.now() - state.loadedAt < FRESH_MS)) return
 
     commit('start', { libraryId, keep: isSame })
-    const entries = []
     // A first read fills the page as it goes; a refresh swaps in at the end.
     const showProgress = !state.entries.length
+    const read = async (limit, page) => {
+      const { results, total } = await this.$nativeHttp.get(`/api/libraries/${libraryId}/items?minified=1&sort=addedAt&desc=1&limit=${limit}&page=${page}`)
+      const entries = results.map((item) => {
+        const { metadata, tags } = item.media
+        const categories = categoriesOf({ genres: metadata.genres, tags })
+        // The longest field by far, and nothing here shows it.
+        delete metadata.description
+        return { item, categories }
+      })
+      return { entries, total }
+    }
     try {
-      for (let page = 0; ; page++) {
-        const { results, total } = await this.$nativeHttp.get(`/api/libraries/${libraryId}/items?minified=1&sort=addedAt&desc=1&limit=${PAGE_SIZE}&page=${page}`)
+      if (showProgress) {
+        const { entries, total } = await read(PREVIEW_SIZE, 0)
         if (state.libraryId !== libraryId) return
-        for (const item of results) {
-          const { metadata, tags } = item.media
-          entries.push({ item, categories: categoriesOf({ genres: metadata.genres, tags }) })
-          // The longest field by far, and nothing here shows it.
-          delete metadata.description
-        }
-        const isLast = !results.length || entries.length >= total
-        if (showProgress || isLast) commit('setEntries', { entries: Object.freeze([...entries]), isLast })
+        const isLast = entries.length >= total
+        commit('setEntries', { entries: Object.freeze(entries), isLast })
+        if (isLast) return
+      }
+      const all = []
+      for (let page = 0; ; page++) {
+        const { entries, total } = await read(PAGE_SIZE, page)
+        if (state.libraryId !== libraryId) return
+        all.push(...entries)
+        const isLast = !entries.length || all.length >= total
+        if (showProgress || isLast) commit('setEntries', { entries: Object.freeze([...all]), isLast })
         if (isLast) return
       }
     } catch (error) {

@@ -79,17 +79,26 @@ function run(get, state = store.state()) {
 }
 const page = (count, total) => ({ total, results: Array.from({ length: count }, (_, id) => ({ id, media: { metadata: { genres: ['Horror'], description: 'long' }, tags: [] } })) })
 
-test('the whole library is read in pages, once while it is fresh', async () => {
+test('a first read shows a few books early, then the whole library, once while it is fresh', async () => {
   const urls = []
-  const { state, load } = run(async (url) => (urls.push(url), urls.length === 1 ? page(500, 501) : page(1, 501)))
+  const seen = []
+  const { state, load } = run(async (url) => {
+    seen.push(state.entries.length)
+    urls.push(url)
+    const limit = +/limit=(\d+)/.exec(url)[1]
+    const start = limit * +/page=(\d+)/.exec(url)[1]
+    return page(Math.min(limit, 501 - start), 501)
+  })
   await load()
+  assert.deepEqual(seen, [0, 100, 500])
   assert.equal(state.entries.length, 501)
   assert.equal(state.isLoading, false)
   assert.equal('description' in state.entries[0].item.media.metadata, false)
   await load()
-  assert.equal(urls.length, 2)
+  assert.equal(urls.length, 3)
   await load({ force: true })
-  assert.equal(urls.length > 2, true)
+  assert.equal(urls.length, 5, 'a refresh needs no early look')
+  assert.equal(state.entries.length, 501)
 })
 
 test('a failure is kept as one, and a library changed mid-read is not mixed in', async () => {
