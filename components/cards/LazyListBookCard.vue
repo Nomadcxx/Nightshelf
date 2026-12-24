@@ -2,72 +2,45 @@
   <div
     ref="card"
     :id="`book-card-${index}`"
-    :style="{ minWidth: width + 'px', maxWidth: width + 'px', height: height + 'px' }"
-    class="ns-cover-surface z-10 cursor-pointer py-1"
-    :class="[isPressed ? 'is-pressed' : '', isPressPending || isPressed ? 'is-active' : '']"
+    role="button"
+    tabindex="0"
+    :aria-label="shelfCardLabel"
+    :style="{ width: width + 'px', minWidth: width + 'px', height: height + 'px' }"
+    class="ns-card ns-listcard ns-cover-surface"
+    :class="{ 'is-pressed': isPressed, 'is-active': isPressPending || isPressed }"
     @click="clickCard"
     @pointerdown="onPressPointerDown"
     @pointermove="onPressPointerMove"
     @pointerup="onPressPointerUp"
     @pointercancel="onPressPointerCancel"
     @lostpointercapture="onPressLostCapture"
-    role="button"
-    :aria-label="shelfCardLabel"
-    tabindex="0"
     @contextmenu="onPressContextMenu"
     @keydown="onPressKeydown"
   >
-    <!-- Tinted fill instead of a stroke: in a list the row separation comes
-         from the surface, not from an outline around every item. -->
-    <div class="h-full flex relative overflow-hidden rounded-xl bg-secondary/60">
-      <div class="list-card-cover relative overflow-hidden rounded-l-xl">
-        <!-- When cover image does not fill -->
-        <div v-show="showCoverBg" class="absolute top-0 left-0 w-full h-full overflow-hidden rounded-sm bg-primary">
-          <div class="absolute cover-bg" ref="coverBg" />
-        </div>
-
-        <div class="w-full h-full absolute top-0 left-0">
-          <img v-show="libraryItem" ref="cover" :src="bookCoverSrc" class="w-full h-full transition-opacity duration-300" :class="showCoverBg ? 'object-contain' : 'object-fill'" @load="imageLoaded" @error="imageError" :style="{ opacity: imageReady ? 1 : 0 }" />
-        </div>
-
-        <!-- No progress shown for collapsed series or podcasts in library -->
-        <div v-if="!isPodcast && !collapsedSeries" class="absolute bottom-0 left-0 h-1 shadow-sm max-w-full z-10 rounded-b" :class="itemIsFinished ? 'bg-success' : 'bg-warning'" :style="{ width: coverWidth * userProgressPercent + 'px' }"></div>
-      </div>
-      <div class="flex-grow pl-2" :class="showPlayButton ? 'pr-12' : 'pr-2'">
-        <p class="whitespace-normal line-clamp-2" :style="{ fontSize: 0.8 * sizeMultiplier + 'rem' }">
-          <span v-if="seriesSequence">#{{ seriesSequence }}&nbsp;</span>{{ displayTitle }}
-        </p>
-        <p class="truncate text-fg-muted" :style="{ fontSize: 0.7 * sizeMultiplier + 'rem' }">{{ displayAuthor }}</p>
-        <p v-if="displaySortLine" class="truncate text-fg-muted" :style="{ fontSize: 0.7 * sizeMultiplier + 'rem' }">{{ displaySortLine }}</p>
-        <p v-if="duration" class="truncate text-fg-muted" :style="{ fontSize: 0.7 * sizeMultiplier + 'rem' }">{{ $elapsedPretty(duration) }}</p>
-
-        <p v-if="numEpisodesIncomplete" class="truncate text-fg-muted" :style="{ fontSize: 0.7 * sizeMultiplier + 'rem' }">
-          {{ $getString('LabelNumEpisodesIncomplete', [numEpisodes, numEpisodesIncomplete]) }}
-        </p>
-        <p v-else-if="numEpisodes" class="truncate text-fg-muted" :style="{ fontSize: 0.7 * sizeMultiplier + 'rem' }">
-          {{ $getString('LabelNumEpisodes', [numEpisodes]) }}
-        </p>
-      </div>
-      <div v-if="showPlayButton" class="absolute top-0 bottom-0 right-0 h-full flex items-center justify-center z-20 pr-1">
-        <button type="button" class="relative rounded-full bg-fg-muted/50" :class="{ 'p-2': !playerIsStartingForThisMedia }" @click.stop.prevent="play">
-          <span v-if="!playerIsStartingForThisMedia" class="material-symbols text-2xl fill text-fg">{{ playerIsPlaying ? 'pause' : 'play_arrow' }}</span>
-          <div v-else class="p-2 text-fg w-10 h-10 flex items-center justify-center bg-fg-muted/80 rounded-full overflow-hidden">
-            <svg class="animate-spin" style="width: 24px; height: 24px" viewBox="0 0 24 24">
-              <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
-            </svg>
-          </div>
-        </button>
-      </div>
-
-      <div v-if="localLibraryItem || isLocal" class="absolute top-0 right-0 z-20" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }">
-        <span class="material-symbols text-2xl text-success">download_done</span>
-      </div>
+    <div class="ns-listcard__art ns-card__art">
+      <img ref="cover" :src="bookCoverSrc" alt="" decoding="async" class="ns-image-fade" :class="{ 'is-decoded': imageReady }" @load="imageReady = true" />
     </div>
+    <div class="min-w-0 flex-1">
+      <p class="font-bold truncate"><span v-if="seriesSequence">#{{ seriesSequence }}&nbsp;</span>{{ displayTitle }}</p>
+      <p class="truncate text-sm text-on-surface-variant">{{ displayAuthor }}</p>
+      <p class="flex items-center gap-2 text-sm text-on-surface-variant">
+        <ui-wave v-if="userProgressPercent > 0 && !itemIsFinished && !collapsedSeries" :progress="userProgressPercent" :width="64" class="flex-none" />
+        <ui-icon v-else-if="itemIsFinished" name="check_circle" :size="18" />
+        <span class="truncate">{{ details }}</span>
+        <ui-icon v-if="localLibraryItem || isLocal" name="download_done" :size="18" class="text-primary" />
+      </p>
+    </div>
+    <button v-if="showPlayButton" type="button" class="ns-listcard__play ns-press" :aria-label="`${playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay}: ${displayTitle}`" @pointerdown.stop @click.stop.prevent="play">
+      <widgets-spinner-icon v-if="playerIsStartingForThisMedia" />
+      <ui-icon v-else :name="playerIsPlaying ? 'pause' : 'play_arrow'" fill :size="28" />
+    </button>
   </div>
 </template>
 
 <script>
+import { shortTitle } from '@/utils/bookTitle'
 import { Capacitor } from '@capacitor/core'
+import { prettyDuration } from '@/utils/duration'
 import libraryPressInteraction from '@/mixins/libraryPressInteraction'
 import shelfEntityPeek from '@/mixins/shelfEntityPeek'
 
@@ -102,7 +75,6 @@ export default {
       imageReady: false,
       selected: false,
       isSelectionMode: false,
-      showCoverBg: false,
       localLibraryItem: null
     }
   },
@@ -114,11 +86,18 @@ export default {
         }
       }
     },
-    bookCoverAspectRatio() {
-      this.setCSSProperties()
+    bookCoverSrc() {
+      this.imageReady = false
     }
   },
   computed: {
+    /** The sorted-by value when there is one, else how long it is. */
+    details() {
+      if (this.displaySortLine) return this.displaySortLine
+      if (this.numEpisodesIncomplete) return this.$getString('LabelNumEpisodesIncomplete', [this.numEpisodes, this.numEpisodesIncomplete])
+      if (this.numEpisodes) return this.$getString('LabelNumEpisodes', [this.numEpisodes])
+      return this.duration ? prettyDuration(this.duration) : ''
+    },
     _libraryItem() {
       return this.libraryItem || {}
     },
@@ -148,15 +127,11 @@ export default {
       if (this.isLocal) return 0
       return this._libraryItem.numEpisodesIncomplete || 0
     },
-    placeholderUrl() {
-      return '/book_placeholder_nightshelf.svg'
-    },
     bookCoverSrc() {
       if (this.isLocal) {
         if (this.libraryItem.coverContentUrl) return Capacitor.convertFileSrc(this.libraryItem.coverContentUrl)
-        return this.placeholderUrl
       }
-      return this.store.getters['globals/getLibraryItemCoverSrc'](this._libraryItem, this.placeholderUrl)
+      return this.store.getters['globals/getLibraryItemCoverSrc'](this._libraryItem)
     },
     libraryItemId() {
       return this._libraryItem.id
@@ -189,14 +164,8 @@ export default {
     squareAspectRatio() {
       return this.bookCoverAspectRatio === 1
     },
-    sizeMultiplier() {
-      return Math.min(1, this.width / 364)
-    },
     title() {
       return this.mediaMetadata.title || ''
-    },
-    playIconFontSize() {
-      return Math.max(2, 3 * this.sizeMultiplier)
     },
     author() {
       if (this.isPodcast) return this.mediaMetadata.author || 'Unknown'
@@ -223,7 +192,7 @@ export default {
     displayTitle() {
       const ignorePrefix = this.orderBy === 'media.metadata.title' && this.sortingIgnorePrefix
       if (this.collapsedSeries) return ignorePrefix ? this.collapsedSeries.nameIgnorePrefix : this.collapsedSeries.name
-      return ignorePrefix ? this.mediaMetadata.titleIgnorePrefix : this.title
+      return shortTitle(ignorePrefix ? this.mediaMetadata.titleIgnorePrefix : this.title)
     },
     displayAuthor() {
       if (this.isPodcast) return this.author
@@ -233,9 +202,9 @@ export default {
     },
     displaySortLine() {
       if (this.collapsedSeries) return null
-      if (this.orderBy === 'mtimeMs') return 'Modified ' + this.$formatDate(this._libraryItem.mtimeMs)
-      if (this.orderBy === 'birthtimeMs') return 'Born ' + this.$formatDate(this._libraryItem.birthtimeMs)
-      if (this.orderBy === 'addedAt') return this.$getString('LabelAddedDate', [this.$formatDate(this._libraryItem.addedAt)])
+      if (this.orderBy === 'mtimeMs') return 'Modified ' + this.$formatDate(this._libraryItem.mtimeMs, 'd MMM yyyy')
+      if (this.orderBy === 'birthtimeMs') return 'Born ' + this.$formatDate(this._libraryItem.birthtimeMs, 'd MMM yyyy')
+      if (this.orderBy === 'addedAt') return this.$getString('LabelAddedDate', [this.$formatDate(this._libraryItem.addedAt, 'd MMM yyyy')])
       if (this.orderBy === 'size') return 'Size: ' + this.$bytesPretty(this._libraryItem.size)
       return null
     },
@@ -287,9 +256,6 @@ export default {
     store() {
       return this.$store || this.$nuxt.$store
     },
-    coverWidth() {
-      return 80 / this.bookCoverAspectRatio
-    }
   },
   methods: {
     setSelectionMode(val) {
@@ -405,38 +371,8 @@ export default {
         this.$el.remove()
       }
     },
-    setCoverBg() {
-      if (this.$refs.coverBg) {
-        this.$refs.coverBg.style.backgroundImage = `url("${this.bookCoverSrc}")`
-      }
-    },
-    imageLoaded() {
-      this.imageReady = true
-
-      if (this.$refs.cover && this.bookCoverSrc !== this.placeholderUrl) {
-        const { naturalWidth, naturalHeight } = this.$refs.cover
-        const aspectRatio = naturalHeight / naturalWidth
-        const arDiff = Math.abs(aspectRatio - this.bookCoverAspectRatio)
-
-        // If image aspect ratio is <= 1.45 or >= 1.75 then use cover bg, otherwise stretch to fit
-        if (arDiff > 0.15) {
-          this.showCoverBg = true
-          this.$nextTick(this.setCoverBg)
-        } else {
-          this.showCoverBg = false
-        }
-      }
-    },
-    imageError() {
-      if (!this.$refs.cover || this.$refs.cover.src.endsWith(this.placeholderUrl)) return
-      this.$refs.cover.src = this.placeholderUrl
-    },
-    setCSSProperties() {
-      document.documentElement.style.setProperty('--list-card-cover-width', this.coverWidth + 'px')
-    }
   },
   mounted() {
-    this.setCSSProperties()
     if (this.bookMount) {
       this.setEntity(this.bookMount)
 
@@ -448,16 +384,3 @@ export default {
 }
 </script>
 
-<style>
-:root {
-  --list-card-cover-width: 80px;
-}
-
-.list-card-cover {
-  height: 80px;
-  max-height: 80px;
-  width: var(--list-card-cover-width);
-  min-width: var(--list-card-cover-width);
-  max-width: var(--list-card-cover-width);
-}
-</style>

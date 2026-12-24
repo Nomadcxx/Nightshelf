@@ -11,17 +11,20 @@ export function getActiveGenre(activeFilter) {
   return safeDecode(activeFilter.slice('genres.'.length)).trim() || null
 }
 
-export function selectQuickGenres(genres, activeFilter = 'all', limit = 12) {
+export function selectQuickGenres(genres, activeFilter = 'all', limit = 12, counts = null) {
   const uniqueGenres = []
   const seen = new Set()
 
   for (const value of Array.isArray(genres) ? genres : []) {
     const genre = String(value || '').trim()
     const key = genre.toLocaleLowerCase()
-    if (!genre || seen.has(key)) continue
+    // Everything here is one, so it filters nothing.
+    if (!genre || seen.has(key) || /^audio ?books?$/.test(key)) continue
     seen.add(key)
     uniqueGenres.push(genre)
   }
+
+  if (counts) uniqueGenres.sort((a, b) => (counts[b] || 0) - (counts[a] || 0))
 
   const activeGenre = getActiveGenre(activeFilter)
   const selected = []

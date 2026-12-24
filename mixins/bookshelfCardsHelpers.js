@@ -29,26 +29,16 @@ export default {
         return
       }
       this.entityIndexesMounted.push(index)
-      if (this.entityComponentRefs[index]) {
-        var bookComponent = this.entityComponentRefs[index]
-        shelfEl.appendChild(bookComponent.$el)
-        bookComponent.setSelectionMode(false)
-        bookComponent.isHovering = false
-        return
-      }
-      var shelfOffsetY = this.showBookshelfListView ? 8 : this.isBookEntity ? 24 : 16
+      var shelfOffsetY = 4
       var row = index % this.entitiesPerShelf
-
-      var marginShiftLeft = this.showBookshelfListView ? 0 : 12
-      var shelfOffsetX = row * this.totalEntityCardWidth + this.bookshelfMarginLeft + marginShiftLeft
+      var shelfOffsetX = row * this.totalEntityCardWidth + this.bookshelfMarginLeft
 
       var ComponentClass = this.getComponentClass()
       var props = {
         index,
         width: this.entityWidth,
         height: this.entityHeight,
-        bookCoverAspectRatio: this.bookCoverAspectRatio,
-        isAltViewEnabled: this.altViewEnabled
+        bookCoverAspectRatio: this.bookCoverAspectRatio
       }
       if (this.entityName === 'series-books') props.showSequence = true
       if (this.entityName === 'books') {
@@ -57,18 +47,8 @@ export default {
         props.sortingIgnorePrefix = !!this.sortingIgnorePrefix
       }
 
-      // var _this = this
-      var instance = new ComponentClass({
-        propsData: props,
-        created() {
-          // this.$on('edit', (entity) => {
-          //   if (_this.editEntity) _this.editEntity(entity)
-          // })
-          // this.$on('select', (entity) => {
-          //   if (_this.selectEntity) _this.selectEntity(entity)
-          // })
-        }
-      })
+      // `parent` gives the card the store, router and translations directly.
+      var instance = new ComponentClass({ parent: this, propsData: props })
       this.entityComponentRefs[index] = instance
       instance.$mount()
       instance.$el.style.transform = `translate3d(${shelfOffsetX}px, ${shelfOffsetY}px, 0px)`

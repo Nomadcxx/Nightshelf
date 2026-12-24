@@ -2,35 +2,24 @@ import Vue from 'vue'
 import vClickOutside from 'v-click-outside'
 import { App } from '@capacitor/app'
 import { Dialog } from '@capacitor/dialog'
-import { AbsFileSystem } from '@/plugins/capacitor'
-import { StatusBar, Style } from '@capacitor/status-bar'
+import { AbsFileSystem, AbsSystemBars } from '@/plugins/capacitor'
+import { StatusBar } from '@capacitor/status-bar'
 import { Clipboard } from '@capacitor/clipboard'
 import { Capacitor } from '@capacitor/core'
 import { formatDistance, format, addDays, isDate, setDefaultOptions } from 'date-fns'
 import * as locale from 'date-fns/locale'
-import { migrateTheme, themeStatusBar } from '@/utils/themes'
+import { installCoverFallback } from '@/utils/coverFallback'
+import { migrateTheme } from '@/utils/themes'
+
+installCoverFallback(document)
 
 Vue.directive('click-outside', vClickOutside.directive)
-
-async function applyNativeChrome(theme) {
-  try {
-    await StatusBar.setStyle({ style: Style.Dark })
-    // Derived from the theme's own canvas, so a new theme cannot ship with the
-    // status bar still painted in the previous theme's colour.
-    await StatusBar.setBackgroundColor({ color: themeStatusBar(theme) })
-  } catch (error) {
-    // StatusBar is unsupported on the web.
-  }
-}
 
 Vue.prototype.$applyTheme = async function (theme) {
   const migratedTheme = migrateTheme(theme)
   document.documentElement.dataset.theme = migratedTheme
+  this.$store.commit('globals/setTheme', migratedTheme)
   await this.$localStore?.setTheme(migratedTheme)
-  await applyNativeChrome(migratedTheme)
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('nightshelf-theme-change', { detail: migratedTheme }))
-  }
   return migratedTheme
 }
 
@@ -188,8 +177,9 @@ Vue.prototype.$sanitizeFilename = (input, colonReplacement = ' - ') => {
 
   if (sanitized.length > MAX_FILENAME_LEN) {
     var lenToRemove = sanitized.length - MAX_FILENAME_LEN
-    var ext = Path.extname(sanitized)
-    var basename = Path.basename(sanitized, ext)
+    const dot = sanitized.lastIndexOf('.')
+    const ext = dot > 0 ? sanitized.slice(dot) : ''
+    let basename = ext ? sanitized.slice(0, dot) : sanitized
     basename = basename.slice(0, basename.length - lenToRemove)
     sanitized = basename + ext
   }
@@ -284,7 +274,7 @@ function isValidVersion(currentVersion, minVersion) {
   return true
 }
 
-export default ({ store, app }, inject) => {
+export default async ({ store, app }, inject) => {
   const eventBus = new Vue()
   inject('eventBus', eventBus)
 
@@ -295,11 +285,24 @@ export default ({ store, app }, inject) => {
     const storedTheme = await app.$localStore?.getTheme()
     const theme = migrateTheme(storedTheme)
     document.documentElement.dataset.theme = theme
+    app.store.commit('globals/setTheme', theme)
     if (theme !== storedTheme) {
       await app.$localStore?.setTheme(theme)
     }
-    await applyNativeChrome(theme)
   })()
+
+  // The system bars continue whatever is next to them: a cover's colour on Home,
+  // book and player, the theme everywhere else.
+  if (Capacitor.getPlatform() === 'android') {
+    store.watch(
+      (state, getters) => getters['globals/systemBarColors'],
+      ({ top, bottom }, previous) => {
+        if (top === previous?.top && bottom === previous?.bottom) return
+        AbsSystemBars.setColors({ top, bottom }).catch((error) => console.error('[systemBars] Could not set colours', error?.message || error))
+      },
+      { immediate: true }
+    )
+  }
 
   // iOS Only
   //  backButton event does not work with iOS swipe navigation so use this workaround
@@ -357,6 +360,9 @@ export default ({ store, app }, inject) => {
   App.addListener('appUrlOpen', (data) => {
     eventBus.$emit('url-open', data.url)
   })
+
+  // Covers for books without artwork are drawn on a canvas, which does not wait for fonts.
+  await document.fonts.load('800 40px Figtree').catch(() => {})
 }
 
 export { encode, decode }

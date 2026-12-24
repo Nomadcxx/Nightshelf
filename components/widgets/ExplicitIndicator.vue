@@ -1,8 +1,8 @@
 <template>
-  <div>
+  <span class="inline-block align-middle">
     <svg xmlns="http://www.w3.org/2000/svg" width="12px" height="12px" viewBox="0 0 512 512" class="ml-1">
       <path
-        fill="white"
+        fill="currentColor"
         d="M 89.00,40.12
            C 89.00,40.12 127.00,40.12 127.00,40.12
              127.00,40.12 198.00,40.12 198.00,40.12
@@ -35,7 +35,7 @@
              337.00,164.00 337.00,121.00 337.00,121.00 Z"
       />
     </svg>
-  </div>
+  </span>
 </template>
 
 <script>

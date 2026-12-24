@@ -43,40 +43,13 @@ function spliceBlock(source, body, indent) {
 }
 
 function colourCss(THEMES) {
-  const out = []
-  for (const [id, theme] of Object.entries(THEMES)) {
+  const blocks = Object.entries(THEMES).map(([id, theme]) => {
     // Night doubles as :root so an unthemed document still has a palette.
     const selector = id === 'night' ? `:root,\n  html[data-theme='night']` : `html[data-theme='${id}']`
-    const fg = theme.colors.fg
-    out.push(`  /* ${theme.label} — ${theme.description} */`)
-    out.push(`  ${selector} {`)
-    out.push(`    color: rgb(${fg.join(', ')});`)
-    for (const [token, rgb] of Object.entries(theme.colors)) {
-      out.push(`    --color-${token}: ${rgb.join(' ')};`)
-    }
-    for (const [name, value] of Object.entries(theme.gradients)) {
-      out.push(`    --gradient-${name}: ${value};`)
-    }
-    out.push('  }')
-    out.push('')
-  }
-  out.pop()
-  return out.join('\n')
-}
-
-function glassCss(THEMES) {
-  const out = []
-  out.push('/* Glass follows each theme\'s own canvas. A navy tint over a true-black')
-  out.push('   canvas reads as a smear rather than as depth, so the tint, blur and')
-  out.push('   saturation are all per-theme rather than global. */')
-  for (const [id, theme] of Object.entries(THEMES)) {
-    out.push(`html[data-theme='${id}'] {`)
-    for (const [token, value] of Object.entries(theme.glass)) {
-      out.push(`  --glass-${token}: ${value};`)
-    }
-    out.push('}')
-  }
-  return out.join('\n')
+    const roles = Object.entries(theme.roles).map(([role, rgb]) => `    --md-${role}: ${rgb.join(' ')};`)
+    return [`  /* ${theme.label} — ${theme.description} */`, `  ${selector} {`, ...roles, '  }'].join('\n')
+  })
+  return blocks.join('\n\n')
 }
 
 function main() {
@@ -84,8 +57,7 @@ function main() {
   const { THEMES } = loadRegistry()
 
   const targets = [
-    { file: path.join(ROOT, 'assets', 'tailwind.css'), body: colourCss(THEMES), indent: 2 },
-    { file: path.join(ROOT, 'assets', 'motion.css'), body: glassCss(THEMES), indent: 0 }
+    { file: path.join(ROOT, 'assets', 'tailwind.css'), body: colourCss(THEMES), indent: 2 }
   ]
 
   let stale = false
@@ -111,4 +83,4 @@ function main() {
 
 if (require.main === module) main()
 
-module.exports = { loadRegistry, colourCss, glassCss, START, END }
+module.exports = { loadRegistry, colourCss, START, END }

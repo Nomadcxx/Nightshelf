@@ -8,6 +8,7 @@
 </template>
 
 <script>
+import { drawIcon } from '@/utils/canvasIcon'
 import { FileSharer } from '@webnativellc/capacitor-filesharer'
 
 export default {
@@ -45,7 +46,7 @@ export default {
 
       const addText = (text, fontSize, fontWeight, color, letterSpacing, x, y, maxWidth = 0) => {
         ctx.fillStyle = color
-        ctx.font = `${fontWeight} ${fontSize} Source Sans Pro`
+        ctx.font = `${fontWeight} ${fontSize} Figtree`
         ctx.letterSpacing = letterSpacing
 
         // If maxWidth is specified then continue to remove chars until under maxWidth and add ellipsis
@@ -62,12 +63,6 @@ export default {
         }
 
         ctx.fillText(text, x, y)
-      }
-
-      const addIcon = (icon, color, fontSize, x, y) => {
-        ctx.fillStyle = color
-        ctx.font = `${fontSize} Material Symbols Rounded`
-        ctx.fillText(icon, x, y)
       }
 
       // Bg color
@@ -128,7 +123,7 @@ export default {
       // Top Nightshelf branding
       let tanColor = '#ffdb70'
       addText('Nightshelf', '28px', 'normal', tanColor, '0px', 15, 36)
-      addText(`${this.year} YEAR IN REVIEW`, '18px', 'bold', 'white', '1px', 65, 51)
+      addText(`${this.year} YEAR IN REVIEW`, '18px', 'bold', 'white', '1px', 15, 62)
 
       // Top left box
       createRoundedRect(15, 75, 280, 110)
@@ -142,7 +137,7 @@ export default {
       createRoundedRect(305, 75, 280, 110)
       addText(this.yearStats.numBooksListened, '48px', 'bold', 'white', '0px', 400, 120)
       addText('books listened to', '20px', 'normal', tanColor, '0px', 400, 155)
-      addIcon('local_library', 'white', '42px', 345, 130)
+      drawIcon(ctx, 'local_library', 'white', 42, 345, 158)
 
       this.canvas = canvas
       this.dataUrl = canvas.toDataURL('png')

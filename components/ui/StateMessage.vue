@@ -1,7 +1,7 @@
 <template>
   <div v-if="described.isMessage && visible" class="ns-state-message w-full flex flex-col items-center justify-center text-center px-8" :class="compact ? 'py-8' : 'py-16'" role="status" :aria-busy="state === 'loading'">
     <div v-if="state === 'loading'" class="ns-state-spinner" aria-hidden="true" />
-    <ui-ph-icon v-else :name="described.icon" :size="40" class="ns-state-icon" />
+    <ui-icon v-else :name="described.icon" :size="40" class="ns-state-icon" />
 
     <p class="ns-state-title mt-3">{{ title }}</p>
     <p v-if="body" class="ns-state-body mt-1">{{ body }}</p>
@@ -85,16 +85,16 @@ export default {
 
 <style scoped>
 .ns-state-icon {
-  color: rgb(var(--color-fg) / 0.4);
+  color: rgb(var(--md-on-surface) / 0.4);
 }
 
 .ns-state-title {
-  color: rgb(var(--color-fg) / 0.85);
+  color: rgb(var(--md-on-surface) / 0.85);
   font-size: 0.95rem;
 }
 
 .ns-state-body {
-  color: rgb(var(--color-fg) / 0.55);
+  color: rgb(var(--md-on-surface) / 0.55);
   font-size: 0.8rem;
   max-width: 22rem;
 }
@@ -103,8 +103,8 @@ export default {
   min-height: 44px;
   padding: 0 1.25rem;
   border-radius: 999px;
-  border: 1px solid rgb(var(--color-fg) / 0.25);
-  color: rgb(var(--color-fg));
+  border: 1px solid rgb(var(--md-on-surface) / 0.25);
+  color: rgb(var(--md-on-surface));
   font-size: 0.85rem;
   transition: opacity var(--motion-instant) var(--ease-night-out);
 }
@@ -119,8 +119,8 @@ export default {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 2px solid rgb(var(--color-fg) / 0.18);
-  border-top-color: rgb(var(--color-fg) / 0.65);
+  border: 2px solid rgb(var(--md-on-surface) / 0.18);
+  border-top-color: rgb(var(--md-on-surface) / 0.65);
   animation: ns-state-spin 900ms linear infinite;
 }
 
@@ -134,13 +134,13 @@ export default {
    signal that work is in progress — but stops it spinning. */
 [data-motion='reduced'] .ns-state-spinner {
   animation: none;
-  border-top-color: rgb(var(--color-fg) / 0.4);
+  border-top-color: rgb(var(--md-on-surface) / 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ns-state-spinner {
     animation: none;
-    border-top-color: rgb(var(--color-fg) / 0.4);
+    border-top-color: rgb(var(--md-on-surface) / 0.4);
   }
 }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <div
     ref="card"
-    class="flex h-full px-1 overflow-hidden"
+    class="flex items-center gap-4 min-h-[72px] py-2 rounded-2xl"
     :class="{ 'is-pressed': isPressed }"
     @click="onCardClick"
     @pointerdown="onPressPointerDown"
@@ -12,11 +12,10 @@
     @contextmenu="onPressContextMenu"
     @keydown="onPressKeydown"
   >
-    <covers-book-cover :library-item="libraryItem" :width="coverWidth" :book-cover-aspect-ratio="bookCoverAspectRatio" />
-    <div class="grow px-2 audiobookSearchCardContent">
-      <p class="truncate text-sm text-fg">{{ title }}</p>
-      <p v-if="subtitle" class="truncate font-mono text-xxs uppercase tracking-wide text-fg-muted">{{ subtitle }}</p>
-      <p class="font-mono text-xxs uppercase tracking-wide text-fg-muted truncate">{{ $getString('LabelByAuthor', [authorName]) }}</p>
+    <covers-book-cover :library-item="libraryItem" :width="56" :book-cover-aspect-ratio="bookCoverAspectRatio" />
+    <div class="min-w-0 flex-1">
+      <p class="font-bold line-clamp-2">{{ title }}</p>
+      <p class="truncate text-on-surface-variant">{{ authorName }}</p>
     </div>
   </div>
 </template>
@@ -40,10 +39,6 @@ export default {
   computed: {
     bookCoverAspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
-    },
-    coverWidth() {
-      if (this.bookCoverAspectRatio === 1) return 50 * 1.2
-      return 50
     },
     media() {
       return this.libraryItem ? this.libraryItem.media || {} : {}
@@ -83,17 +78,3 @@ export default {
 }
 </script>
 
-<style>
-.audiobookSearchCardContent {
-  width: calc(100% - 80px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-</style>
-
-<style scoped>
-.is-pressed {
-  opacity: 0.65;
-}
-</style>

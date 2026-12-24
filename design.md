@@ -1,145 +1,110 @@
-# Design — NightShelf
+# Design: Nightshelf
 
-The locked design system for this app. Read this before changing colour, glass,
-or motion. Values are edited in `utils/themes.js`, never here and never directly
-in the generated CSS.
+Read this before changing colour, type, shape or motion. Colours are defined in
+`utils/themes.js`, controls in `assets/controls.css`, motion in `assets/motion.css`.
 
-## Genre
+## The idea
 
-Atmospheric — a dark canvas for a phone used after dark.
+**The wave is the edge.** The book you are listening to fills the top of the screen
+in the colours of its own cover. Below it is a darker deck holding the controls. The
+line between them is the progress bar: a wave as far as you have listened, straight
+from there on. It travels while playing. Home, the player and the book page all use it.
 
-One deliberate departure: the atmospheric genre bans glassmorphism, and
-NightShelf is built on it. Nightglass is the product's identity, so the ban does
-not apply here. Everything else in the genre holds: dark ground, one accent per
-theme, fade-only motion, no gradient text.
+The app is for a phone held in one hand in the dark, so the things you press sit at
+the bottom, are large, and are few.
 
-## Themes
+## Colour
 
-Five, all dark. There is no light theme.
+Material 3 colour roles, as `--md-<role>` variables holding sRGB channels, used
+through Tailwind (`bg-surface-container`, `text-on-primary/80`).
 
-| Theme | Canvas | Accent | Role |
-|---|---|---|---|
-| Night | `#212337` | `#a48cf2` lilac | Default. The brand. |
-| Black OLED | `#000000` | `#b297fc` lilac | Pixels off. Maximum contrast. |
-| Terminal | `#031007` | `#33f5a0` phosphor | CRT ground, green rules. |
-| Graphite | `#15171a` | `#5dbee9` steel | Neutral. No hue commitment. |
-| Ember | `#2b190d` | `#f6a754` amber | Warm, minimal blue for late listening. |
+Two themes, both dark:
 
-### Rules that hold across all five
+| Theme | Canvas | Accent |
+|---|---|---|
+| Night | `#212337` | lilac |
+| Black | `#000000` | lilac |
 
-- **Night is pinned.** Its surfaces are the exact values that shipped. Round-tripping
-  them through OKLCH moved muted-on-secondary from 4.52:1 to 4.41:1 and broke AA.
-  Do not "clean up" Night's numbers.
-- **Black is `#000000` exactly.** Any non-zero channel lights the pixel and the
-  theme stops being an OLED theme. It previously shipped at `#171928` and saved
-  nothing. `tests/themes.test.js` asserts this.
-- **Ink never reaches pure white**, most importantly on Black — white on black
-  smears on OLED panels during scroll.
-- **Elevation goes lighter, never darker.** Roughly +6% OKLCH lightness per level
-  (`bg` → `secondary` → `bg-hover`). On Black the canvas stays at zero and
-  elevation is carried by `border`.
-- **Neutrals are tinted toward the theme's anchor hue** — never flat grey. Graphite
-  carries the smallest tint (chroma 0.006) and is still not zero.
-- **One accent per theme.** Accent is a highlighter: focus rings, active states,
-  progress. Never a large fill.
+- `materialRoles()` builds each theme in OKLCH from a few key colours. It ships as sRGB
+  because `minSdkVersion` 24 includes WebViews without OKLCH.
+- Black's canvas is exactly `#000000`. Any other value lights the pixels.
+- Terminal, Graphite and Ember were removed. `migrateTheme()` moves their users to Night.
 
-### Anchor hues
+**Cover colours** apply to Home, the player, the book page and the open book's row in
+the library. Everything else keeps the theme.
 
-Night 285 · Black 285 · Terminal 155 · Graphite 250 · Ember 55.
+The navigation bar belongs to the book directly above it: the mini player's if it is
+showing, otherwise the screen's, otherwise the theme. Sheets and the system bars follow the
+same rule, so one screen never shows two accents. The bar is a quiet `surface-container`,
+with a `secondary-container` pill and the accent on the icon and label only; filled accent
+is kept for the thing you came to press.
 
-Never move a theme's hue between tokens; only lightness and chroma move.
+`utils/coverColors.js` reads two key colours from the cover; `utils/coverScheme.js`
+turns them into a field and a deck scheme. Hue and chroma come from the cover, lightness
+is ours, which is what keeps text readable on any cover. A component joins in with
+`mixins/coverColors.js` and binds `fieldVars` or `deckVars` as a style.
 
-## Colour pipeline
+**A book with no artwork** gets a drawn cover (`utils/placeholderCover.js`): its title on a
+colour picked from the title, the wave, and the author on the darker half. Screens take
+their colours from it as from any cover. A cover that fails to load is retried as the
+original file, then replaced the same way (`utils/coverFallback.js`).
 
-Palettes are **designed in OKLCH** and **shipped as sRGB triplets**. Two reasons,
-both binding:
+**System bars** are painted by the `AbsSystemBars` plugin. Android 15 and later ignore the
+usual calls.
 
-1. `tailwind.config.js` composes colours as `rgb(var(--color-x) / <alpha-value>)`
-   so that opacity utilities work. That syntax needs space-separated channels.
-2. OKLCH needs WebView 111+. `minSdkVersion` is 24, so older WebViews exist in
-   the install base and would get no colour at all.
+### Contrast
 
-`design.md` and `utils/themes.js` record the OKLCH source; the CSS carries sRGB.
+`tests/themes.test.js` and `tests/coverScheme.test.js` hold text to 4.5:1 and control
+outlines to 3:1, for the themes and for a spread of awkward cover colours.
 
-## Contrast floors
+## Logo
 
-Enforced by `tests/themes.test.js` on every theme, not by eye:
+A moon setting behind the wave: the same picture as the player. The wordmark is Figtree with
+a lilac moon for the dot on the i (`<app-wordmark>`). `scripts/generate-logo.py` draws every
+icon, the splash and the store graphics; change the shape there and nowhere else.
 
-| Pair | Minimum |
-|---|---|
-| `fg` on `bg` | 4.5:1 |
-| `fg-muted` on `bg` | 4.5:1 |
-| `fg-muted` on `secondary` | 4.5:1 — the binding one; muted sits on cards more than on canvas |
-| `border-strong`, `accent`, `danger`, `success`, `warning`, `info` on `bg` | 3:1 |
+## Type
 
-**`border` is decorative and is NOT held to 3:1.** It is a hairline. Anything that
-bounds an interactive control — inputs, selects, toggles — must use
-`border-strong`, which is solved per theme for the 3:1 minimum. Night's `border`
-is 1.69:1 on its own canvas; it was being used for form controls, and that was a
-real accessibility bug.
+Figtree, variable, bundled. Body 16px, secondary 15px, nothing under 13px except inside
+the e-book reader. `.ns-title` is the heavy screen and book title, `.ns-section-title`
+the heading over a group. Sentence case; no wide-tracked capitals, no monospace.
 
-## Theme separation
+## Shape and controls
 
-Measured as OKLab ΔE between canvases, floor of 5, asserted in tests.
+- Related buttons stand together: outer corners round, inner corners 12px. Used for the
+  playback deck, segmented choices and the book page actions.
+- Play is the largest target on any screen that has one.
+- Rows in a list of settings or files: `.ns-row` inside `.ns-group`.
+- Targets are at least 44px, 48px for icons.
+- Anything short that covers the screen is a titled bottom sheet: `<modals-modal sheet>`.
+- Icons are Material Symbols drawn as SVG paths. Add a name in `scripts/generate-icons.js`
+  and run it; `tests/icons.test.js` fails on a name that is missing.
+- Surfaces are solid. No blur: it cost frames on every scroll.
+- Corners are 4, 8, 12, 16, 20, 28, 32 or 48px, or fully round. Library covers are 20.
+- Labels are in sentence case. Cover titles get two lines and drop a trailing "(Unabridged)".
 
-WCAG contrast ratio is the wrong metric for "do these two surfaces look
-different" — it compresses badly at low luminance and every theme here is dark.
-Two canvases can sit at 1.1:1 and still be obviously different colours.
+## Navigation
 
-Before this system: Terminal was ΔE **0.0** from Night — byte-identical surfaces.
-Black was 4.6. Now the closest pair is 5.2 and the furthest is 25.7.
+Bottom bar: Home, Library, Search, Downloads, More. Library has its own row for books,
+categories, series, authors, collections and playlists.
 
-Five dark themes share a narrow lightness band, so the canvas cannot carry the
-whole difference. Accent hue, glass tint and border language carry the rest.
-
-## Glass
-
-Per theme, generated from the registry. A navy tint over a true-black canvas
-reads as a smear rather than as depth, which is why these are not global.
-
-Three planes, unchanged:
-
-- **Canvas** — opaque, never blurred.
-- **Shelf glass** — one low-blur plane per visible row (`--glass-shelf-*`).
-- **Floating glass** — player, drawer, Peek, modals (`--glass-float-*`).
-- **Book artwork** — never receives glass.
-
-Saturation moves with the theme: Graphite 110% (restrained), Night 125%,
-Ember 128%, Terminal 135% (phosphor bloom).
+Categories are a fixed list (`utils/categories.js`), not the library's genre labels, which
+are free text and rarely agree. Rules place each book by its genres and tags; a book with
+nothing to go on is shown under Unsorted. Phones held sideways put the cover on the
+left and the controls on the right.
 
 ## Motion
 
-Unchanged by this work. Durations, easings and the reduced-motion contract live
-in `assets/motion.css`. Transform and opacity only; blur and backdrop-filter are
-never animated.
+Durations, easings and the reduced-motion rules are in `assets/motion.css`. Animate
+transform and opacity only. The wave writes its path straight to the DOM at about 30
+frames a second, and stops when paused or when motion is reduced.
 
-## Adding a theme
+## Do not reintroduce
 
-1. Add it to `THEMES` in `utils/themes.js`.
-2. Run `node scripts/generate-theme-css.js`.
-3. Add its label to `strings/en-us.json` under the `stringKey` you named.
-4. Run `node --test tests/themes.test.js`.
+- Hex colours or palette classes (`text-gray-400`) in components. Scrims over artwork
+  may be black.
+- `var()` inside SVG presentation attributes other than `fill` and `stroke`.
+- Card instances that outlive their place on screen. `LazyBookshelf` destroys them.
 
-Nothing else. The settings picker, the status bar colour and the CSS all derive
-from the registry. Before it existed this took four hand-edits with nothing
-checking they agreed, which is how Terminal ended up a copy of Night.
-
-## What must not be reintroduced
-
-- Literal palette classes — `bg-black`, `text-white`, `text-gray-400`,
-  `bg-yellow-400`. Use tokens. Scrims and overlays that sit over **artwork** are
-  the exception and may stay black.
-- Hex literals in component styles. Use `rgb(var(--color-x))`.
-- `var()` inside SVG presentation attributes — support is unreliable. Put a class
-  on the element and set the property from a stylesheet.
-- Ebook readers (`components/readers/`) are deliberately outside this system.
-  They render book pages that are meant to look like paper and carry their own
-  light/dark ereader themes.
-
-## Known open item
-
-The player and progress gradients run three stops
-(`success → info → accent`). Hallmark bans three-colour gradients and treats
-green-to-cyan-to-purple as a recognised tell. They are now theme-aware, so they
-recolour correctly, but the stop count has not been reduced — that is a visual
-decision, not a token one.
+E-book pages (`components/readers/`) are outside this system on purpose. They look like
+paper and have their own light and dark themes.

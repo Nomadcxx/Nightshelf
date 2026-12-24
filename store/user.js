@@ -1,6 +1,6 @@
 import { Browser } from '@capacitor/browser'
 import { AbsLogger } from '@/plugins/capacitor'
-import { CapacitorHttp } from '@capacitor/core'
+import { indexMediaProgress, findMediaProgress } from '@/utils/mediaProgressIndex'
 
 export const state = () => ({
   user: null,
@@ -31,15 +31,12 @@ export const getters = {
   getServerConfigName: (state) => {
     return state.serverConnectionConfig?.name || null
   },
+  // Cards ask for progress by id on every playback tick, so this is an index and not a scan.
+  mediaProgressIndex: (state) => indexMediaProgress(state.user?.mediaProgress),
   getUserMediaProgress:
-    (state) =>
-    (libraryItemId, episodeId = null) => {
-      if (!state.user?.mediaProgress) return null
-      return state.user.mediaProgress.find((li) => {
-        if (episodeId && li.episodeId !== episodeId) return false
-        return li.libraryItemId == libraryItemId
-      })
-    },
+    (state, getters) =>
+    (libraryItemId, episodeId = null) =>
+      findMediaProgress(getters.mediaProgressIndex, libraryItemId, episodeId),
   getUserBookmarksForItem: (state) => (libraryItemId) => {
     if (!state?.user?.bookmarks) return []
     return state.user.bookmarks.filter((bm) => bm.libraryItemId === libraryItemId)
@@ -157,71 +154,24 @@ export const actions = {
       })
     }
 
+    const serverName = state.serverConnectionConfig?.name || 'Not connected'
     await this.$db.logout()
     this.$socket.logout()
     this.$localStore.removeLastLibraryId()
     commit('logout')
     commit('libraries/setCurrentLibrary', null, { root: true })
-    await AbsLogger.info({ tag: 'user', message: `Logged out from server ${state.serverConnectionConfig?.name || 'Not connected'}` })
+    await AbsLogger.info({ tag: 'user', message: `Logged out from server ${serverName}` })
   },
-  async refreshToken({ getters, commit, state }) {
-    const refreshToken = await this.$db.getRefreshToken(getters.getServerConnectionConfigId)
-    if (!refreshToken) {
-      console.error('No refresh token found')
-      return null
+  /**
+   * @returns {Promise<string|null|{_transientFailure: true}>} new access token, null when the
+   * server rejected the refresh token (the user has been logged out), or a transient failure
+   */
+  async refreshToken({ state }) {
+    try {
+      return await this.$nativeHttp.refreshOnce(state.serverConnectionConfig)
+    } catch (error) {
+      return error?.permanent ? null : { _transientFailure: true, error: error?.message }
     }
-
-    const serverAddress = getters.getServerAddress
-
-    const response = await CapacitorHttp.post({
-      url: `${serverAddress}/auth/refresh`,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-refresh-token': refreshToken
-      },
-      data: {}
-    })
-
-    if (response.status === 401) {
-      console.error('[user] Token refresh request rejected (401): returning permanent failure')
-      return null // null signals permanent failure to axios.js
-    }
-    if (response.status !== 200) {
-      console.error('[user] Token refresh request failed with status', response.status, '(transient, keeping credentials)')
-      return { _transientFailure: true, status: response.status }
-    }
-
-    const userResponseData = response.data
-    if (!userResponseData.user?.accessToken) {
-      console.error('[user] No access token in refresh response')
-      return null
-    }
-
-    // Update the config with new tokens
-    const updatedConfig = {
-      ...state.serverConnectionConfig,
-      token: userResponseData.user.accessToken,
-      refreshToken: userResponseData.user.refreshToken
-    }
-
-    // Save updated config to secure storage, persists refresh token in secure storage
-    const savedConfig = await this.$db.setServerConnectionConfig(updatedConfig)
-
-    // Update the store
-    commit('setAccessToken', userResponseData.user.accessToken)
-
-    // Re-authenticate socket if necessary
-    if (this.$socket?.connected && !this.$socket.isAuthenticated) {
-      this.$socket.sendAuthenticate()
-    } else if (!this.$socket) {
-      console.warn('[user] Socket not available, cannot re-authenticate')
-    }
-
-    if (savedConfig) {
-      commit('setServerConnectionConfig', savedConfig)
-    }
-
-    return userResponseData.user.accessToken
   }
 }
 

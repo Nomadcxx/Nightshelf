@@ -7,15 +7,15 @@
          only and the object appears to be the same one the user pressed. -->
     <div v-if="layout" class="ns-peek-cover absolute" :class="{ 'is-open': isOpen }" :style="coverStyle">
       <img v-if="session.coverSrc" :src="session.coverSrc" :alt="descriptor.title" class="w-full h-full object-cover" />
-      <div v-else class="w-full h-full flex items-center justify-center bg-primary">
-        <p class="text-center px-2 text-sm text-fg-muted">{{ descriptor.title }}</p>
+      <div v-else class="w-full h-full flex items-center justify-center bg-surface-container-high">
+        <p class="text-center px-2 font-bold">{{ descriptor.title }}</p>
       </div>
     </div>
 
-    <div v-if="layout" class="ns-sheet ns-glass-float ns-peek-panel absolute overflow-hidden flex flex-col" :class="{ 'is-open': isOpen }" :style="panelStyle">
+    <div v-if="layout" class="ns-sheet ns-peek-panel absolute overflow-hidden flex flex-col" :class="{ 'is-open': isOpen }" :style="panelStyle">
       <div class="px-4 pt-3 pb-2 shrink-0">
-        <p class="truncate text-base font-semibold text-fg">{{ descriptor.title }}</p>
-        <p v-if="subtitleLine" class="truncate text-xs text-fg-muted mt-0.5">{{ subtitleLine }}</p>
+        <p class="line-clamp-2 text-lg font-bold">{{ descriptor.title }}</p>
+        <p v-if="subtitleLine" class="truncate text-on-surface-variant">{{ subtitleLine }}</p>
       </div>
 
       <ul ref="actionList" class="flex-1 overflow-y-auto overscroll-contain pb-2">
@@ -27,8 +27,8 @@
             :disabled="processing"
             @click="runAction(action)"
           >
-            <ui-ph-icon :name="action.icon" :size="20" class="shrink-0" />
-            <span class="truncate text-sm">{{ labelFor(action) }}</span>
+            <ui-icon :name="action.icon" :size="24" class="shrink-0" />
+            <span class="truncate text-base">{{ labelFor(action) }}</span>
           </button>
         </li>
       </ul>
@@ -415,12 +415,13 @@ export default {
 }
 
 .ns-peek-panel {
-  border-radius: var(--radius-surface);
+  border-radius: 28px;
+  background-color: rgb(var(--md-surface-container-high));
 }
 
 .ns-peek-action {
-  min-height: 48px;
-  color: rgb(var(--color-fg));
+  min-height: 52px;
+  color: rgb(var(--md-on-surface));
   transition: opacity var(--motion-instant) var(--ease-night-out);
 }
 
@@ -433,11 +434,11 @@ export default {
 }
 
 .ns-peek-action.is-destructive {
-  color: rgb(var(--color-error));
+  color: rgb(var(--md-error));
 }
 
 .ns-peek-action.is-group-start {
-  border-top: 1px solid rgb(var(--color-fg) / 0.12);
+  border-top: 1px solid rgb(var(--md-on-surface) / 0.12);
 }
 
 [data-motion='reduced'] .ns-peek-cover,

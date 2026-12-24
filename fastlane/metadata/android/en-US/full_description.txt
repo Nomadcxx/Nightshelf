@@ -5,12 +5,12 @@ It needs your own Audiobookshelf server. NightShelf hosts nothing, sells nothing
 <b>What differs from the app it forks</b>
 
 <ul>
-<li><b>Resume hero.</b> Whatever you are part-way through sits at the top of Home, with the time remaining and one control.</li>
-<li><b>Four covers per row.</b> Rails came down from 205px to 104px, and the grid solves for columns against the screen width instead of assuming a phone size.</li>
+<li><b>Resume hero.</b> Whatever you are part-way through fills the first screen in its cover's colours, with play, jump and sleep timer controls.</li>
+<li><b>The wave.</b> Progress is a wave across the full width, between the cover and the controls.</li>
+<li><b>Categories.</b> Browse by subject, however your server's genres happen to be spelled.</li>
 <li><b>Long press.</b> Hold a cover for 420ms and it lifts off the shelf, with that item's actions underneath.</li>
-<li><b>Five themes.</b> Night, Black OLED, Terminal, Graphite and Ember. Black OLED is #000000, so on an OLED screen the pixels switch off instead of going dark.</li>
-<li><b>Shelf glass.</b> Every rail sits on a blurred wash of its own leading cover, so the colour shifts as you scroll.</li>
-<li><b>Library switching</b> from the drawer, or on first connect.</li>
+<li><b>Two dark themes.</b> Night and Black. Black is #000000, so on an OLED screen the pixels switch off instead of going dark.</li>
+<li><b>Library switching</b> from More, or on first connect.</li>
 <li><b>Motion control.</b> System, Full or Reduced, with Android's own reduced-motion request always winning.</li>
 <li><b>Keyboard and TalkBack.</b> Shelf cards take focus and answer to Enter or Space; the long-press panel traps focus and restores it on close.</li>
 <li><b>Android Auto fixes,</b> including one that truncated every library at 100 items.</li>

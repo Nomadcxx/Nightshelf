@@ -1,49 +1,18 @@
 <template>
-  <modals-fullscreen-modal v-model="show" :processing="processing">
-    <div class="flex items-end justify-between h-24 px-4 pb-2">
-      <h1 class="text-lg">{{ $strings.LabelAddToPlaylist }}</h1>
-      <button class="flex" @click="show = false">
-        <span class="material-symbols">close</span>
-      </button>
-    </div>
-
-    <!-- create new playlist form -->
-    <div v-if="showPlaylistNameInput" class="w-full h-full max-h-[calc(100vh-176px)] flex items-center">
-      <div class="w-full px-4">
-        <div class="flex mb-4 items-center">
-          <div class="w-9 h-9 flex items-center justify-center rounded-full cursor-pointer" @click.stop="showPlaylistNameInput = false">
-            <span class="material-symbols text-3xl">arrow_back</span>
-          </div>
-          <p class="text-xl pl-2 leading-none">{{ $strings.HeaderNewPlaylist }}</p>
-          <div class="flex-grow" />
-        </div>
-
-        <ui-text-input-with-label v-model="newPlaylistName" :label="$strings.LabelName" />
-        <div class="flex justify-end mt-6">
-          <ui-btn color="success" :loading="processing" class="w-full" @click.stop="submitCreatePlaylist">{{ $strings.ButtonCreate }}</ui-btn>
-        </div>
+  <modals-modal v-model="show" sheet :title="showPlaylistNameInput ? $strings.HeaderNewPlaylist : $strings.LabelAddToPlaylist" :processing="processing">
+    <form v-if="showPlaylistNameInput" class="px-6 pt-2" @submit.prevent="submitCreatePlaylist">
+      <ui-text-input-with-label v-model="newPlaylistName" :label="$strings.LabelName" />
+      <div class="flex justify-end gap-2 mt-4">
+        <ui-btn color="text" @click="showPlaylistNameInput = false">{{ $strings.ButtonCancel }}</ui-btn>
+        <ui-btn color="filled" type="submit" :loading="processing" :disabled="!newPlaylistName">{{ $strings.ButtonCreate }}</ui-btn>
       </div>
-    </div>
-
-    <!-- playlists list -->
-    <div v-if="!showPlaylistNameInput" class="w-full overflow-y-auto overflow-x-hidden h-full max-h-[calc(100vh-176px)]">
-      <div class="w-full h-full" v-show="!showPlaylistNameInput">
-        <template v-for="playlist in sortedPlaylists">
-          <modals-playlists-playlist-row :key="playlist.id" :in-playlist="playlist.isItemIncluded" :playlist="playlist" @click="clickPlaylist" @close="show = false" />
-        </template>
-        <div v-if="!playlists.length" class="flex h-full items-center justify-center">
-          <p class="text-xl">{{ loading ? $strings.MessageLoading : $strings.MessageNoUserPlaylists }}</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- create playlist btn -->
-    <div v-if="!showPlaylistNameInput" class="flex items-start justify-between h-20 pt-2 absolute bottom-0 left-0 w-full">
-      <ui-btn :loading="processing" color="success" class="w-full h-14 flex items-center justify-center" @click.stop="createPlaylist">
-        <p class="text-base">{{ $strings.ButtonCreateNewPlaylist }}</p>
-      </ui-btn>
-    </div>
-  </modals-fullscreen-modal>
+    </form>
+    <template v-else>
+      <modals-playlists-playlist-row v-for="playlist in sortedPlaylists" :key="playlist.id" :in-playlist="playlist.isItemIncluded" :playlist="playlist" @click="clickPlaylist" @close="show = false" />
+      <p v-if="!playlists.length" class="px-6 py-4 text-on-surface-variant">{{ loading ? $strings.MessageLoading : $strings.MessageNoUserPlaylists }}</p>
+      <div class="px-6 pt-3"><ui-btn class="w-full" :loading="processing" @click="createPlaylist"><ui-icon name="add" :size="24" />{{ $strings.ButtonCreateNewPlaylist }}</ui-btn></div>
+    </template>
+  </modals-modal>
 </template>
 
 <script>

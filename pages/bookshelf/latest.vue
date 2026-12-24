@@ -1,11 +1,11 @@
 <template>
-  <div class="w-full p-4">
-    <h1 class="text-xl mb-2 font-semibold">{{ $strings.HeaderLatestEpisodes }}</h1>
+  <div class="w-full px-3 pt-2 pb-6">
+    <h1 class="ns-title text-[2rem] px-3 pb-3">{{ $strings.HeaderLatestEpisodes }}</h1>
 
     <ui-state-message v-if="viewState !== 'ready'" :state="viewState" @retry="loadRecentEpisodes()" />
 
     <template v-for="episode in recentEpisodes">
-      <tables-podcast-latest-episode-row :episode="episode" :local-episode="localEpisodeMap[episode.id]" :library-item-id="episode.libraryItemId" :local-library-item-id="localEpisodeMap[episode.id]?.localLibraryItemId" :key="episode.id" @addToPlaylist="addEpisodeToPlaylist" />
+      <tables-podcast-latest-episode-row class="mb-2" :episode="episode" :local-episode="localEpisodeMap[episode.id]" :library-item-id="episode.libraryItemId" :local-library-item-id="localEpisodeMap[episode.id]?.localLibraryItemId" :key="episode.id" @addToPlaylist="addEpisodeToPlaylist" />
     </template>
   </div>
 </template>

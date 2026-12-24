@@ -1,6 +1,18 @@
 <template>
   <div>
-    <app-audio-player ref="audioPlayer" :bookmarks="bookmarks" :sleep-timer-running="isSleepTimerRunning" :sleep-time-remaining="sleepTimeRemaining" :serverLibraryItemId="serverLibraryItemId" @selectPlaybackSpeed="showPlaybackSpeedModal = true" @updateTime="(t) => (currentTime = t)" @showSleepTimer="showSleepTimer" @showBookmarks="showBookmarks" />
+    <app-audio-player
+      ref="audioPlayer"
+      :bookmarks="bookmarks"
+      :sleep-timer-running="isSleepTimerRunning"
+      :sleep-time-remaining="sleepTimeRemaining"
+      :server-library-item-id="serverLibraryItemId"
+      @selectPlaybackSpeed="showPlaybackSpeedModal = true"
+      @updateTime="(t) => (currentTime = t)"
+      @showSleepTimer="showSleepTimer"
+      @extendSleepTimer="extendSleepTimer"
+      @cancelSleepTimer="cancelSleepTimer"
+      @showBookmarks="showBookmarks"
+    />
 
     <modals-playback-speed-modal v-model="showPlaybackSpeedModal" :playback-rate.sync="playbackSpeed" @update:playbackRate="updatePlaybackSpeed" @change="changePlaybackSpeed" />
     <modals-sleep-timer-modal v-model="showSleepTimerModal" :current-time="sleepTimeRemaining" :sleep-timer-running="isSleepTimerRunning" :current-end-of-chapter-time="currentEndOfChapterTime" :is-auto="isAutoSleepTimer" @change="selectSleepTimeout" @cancel="cancelSleepTimer" @increase="increaseSleepTimer" @decrease="decreaseSleepTimer" />
@@ -64,13 +76,13 @@ export default {
     },
     onSleepTimerEnded({ value: currentPosition }) {
       this.isSleepTimerRunning = false
+      this.$store.commit('setSleepTimer', null)
       if (currentPosition) {
         console.log('Sleep Timer Ended Current Position: ' + currentPosition)
       }
     },
     onSleepTimerSet(payload) {
       const { value: sleepTimeRemaining, isAuto } = payload
-      console.log('SLEEP TIMER SET', JSON.stringify(payload))
       if (sleepTimeRemaining === 0) {
         console.log('Sleep timer canceled')
         this.isSleepTimerRunning = false
@@ -80,6 +92,7 @@ export default {
 
       this.isAutoSleepTimer = !!isAuto
       this.sleepTimeRemaining = sleepTimeRemaining
+      this.$store.commit('setSleepTimer', sleepTimeRemaining ? { remaining: sleepTimeRemaining, choice: this.sleepTimerChoice } : null)
     },
     showSleepTimer() {
       if (this.$refs.audioPlayer && this.$refs.audioPlayer.currentChapter) {
@@ -89,7 +102,22 @@ export default {
       }
       this.showSleepTimerModal = true
     },
-    async selectSleepTimeout({ time, isChapterTime }) {
+    /** From Home: 0 turns it off, 'chapter' runs to the end of the chapter, else minutes. */
+    async setSleepTimerFromHome(choice) {
+      if (!choice) return this.cancelSleepTimer()
+      const chapter = this.$refs.audioPlayer?.currentChapter
+      if (choice === 'chapter') {
+        if (chapter) await this.selectSleepTimeout({ time: Math.floor(chapter.end) * 1000, isChapterTime: true, choice })
+        return
+      }
+      await this.selectSleepTimeout({ time: choice * 60 * 1000, isChapterTime: false, choice })
+    },
+    extendSleepTimer() {
+      this.sleepTimerChoice = null
+      AbsAudioPlayer.increaseSleepTime({ time: '600000' })
+    },
+    async selectSleepTimeout({ time, isChapterTime, choice = isChapterTime ? 'chapter' : time / 60000 }) {
+      this.sleepTimerChoice = choice
       console.log('Setting sleep timer', time, isChapterTime)
       var res = await AbsAudioPlayer.setSleepTimer({ time: String(time), isChapterTime })
       if (!res.success) {
@@ -394,6 +422,7 @@ export default {
     this.$eventBus.$on('abs-ui-ready', this.onReady)
     this.$eventBus.$on('play-item', this.playLibraryItem)
     this.$eventBus.$on('pause-item', this.pauseItem)
+    this.$eventBus.$on('set-sleep-timer', this.setSleepTimerFromHome)
     this.$eventBus.$on('close-stream', this.closeStreamOnly)
     this.$eventBus.$on('user-settings', this.settingsUpdated)
     this.$eventBus.$on('playback-time-update', this.playbackTimeUpdate)
@@ -408,6 +437,7 @@ export default {
     this.$eventBus.$off('abs-ui-ready', this.onReady)
     this.$eventBus.$off('play-item', this.playLibraryItem)
     this.$eventBus.$off('pause-item', this.pauseItem)
+    this.$eventBus.$off('set-sleep-timer', this.setSleepTimerFromHome)
     this.$eventBus.$off('close-stream', this.closeStreamOnly)
     this.$eventBus.$off('user-settings', this.settingsUpdated)
     this.$eventBus.$off('playback-time-update', this.playbackTimeUpdate)

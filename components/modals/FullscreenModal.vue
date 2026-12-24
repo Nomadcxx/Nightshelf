@@ -72,6 +72,7 @@ export default {
   },
   beforeDestroy() {
     this.$eventBus.$off('close-modal', this.closeModalEvt)
+    if (this.show) this.setHide()
   }
 }
 </script>

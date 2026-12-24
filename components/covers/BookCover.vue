@@ -1,7 +1,6 @@
 <template>
   <covers-library-cover-surface
     :src="fullCoverUrl"
-    :placeholder-src="placeholderUrl"
     :width="width"
     :height="height"
     :cover-aspect-ratio="bookCoverAspectRatio"
@@ -70,18 +69,14 @@ export default {
     author() {
       return this.authors.map((au) => au.name).join(', ')
     },
-    placeholderUrl() {
-      return '/book_placeholder_nightshelf.svg'
-    },
     fullCoverUrl() {
       if (this.isLocal) {
         if (this.localCover) return Capacitor.convertFileSrc(this.localCover)
-        return this.placeholderUrl
       }
       if (this.downloadCover) return this.downloadCover
       if (!this.libraryItem) return null
       const store = this.$store || this.$nuxt.$store
-      return store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, this.placeholderUrl, this.raw)
+      return store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, this.raw)
     },
     hasCover() {
       return (!!this.media.coverPath && !this.isLocal) || !!this.localCover || !!this.downloadCover

@@ -1,38 +1,19 @@
 <template>
-  <div class="w-full h-full py-6">
-    <div class="flex items-center mb-2">
-      <h1 class="text-base font-semibold px-2">
-        {{ $strings.HeaderLocalFolders }}
-      </h1>
-      <button type="button" class="material-symbols text-xl" @click.stop="showLocalFolderMoreInfo">info</button>
-    </div>
-
-    <div v-if="!isIos" class="w-full max-w-full px-2 py-2">
-      <template v-for="folder in localFolders">
-        <nuxt-link :to="`/localMedia/folders/${folder.id}`" :key="folder.id" class="flex items-center px-2 py-4 bg-primary rounded-md border-bg mb-1">
-          <span class="material-symbols fill text-xl text-warning">folder</span>
-          <p class="ml-2">{{ folder.name }}</p>
-          <div class="flex-grow" />
-          <p class="text-sm italic text-fg-muted px-3 capitalize">{{ folder.mediaType }}s</p>
-          <span class="material-symbols text-xl text-fg-muted">arrow_right</span>
-        </nuxt-link>
-      </template>
-      <div v-if="!localFolders.length" class="flex justify-center">
-        <p class="text-center">{{ $strings.MessageNoMediaFolders }}</p>
+  <div class="w-full h-full overflow-y-auto px-3 pt-2 pb-6">
+    <div class="flex items-center pl-3 mb-2"><h2 class="ns-section-title flex-1">{{ $strings.HeaderLocalFolders }}</h2><ui-icon-btn icon="info" borderless :aria-label="$strings.LabelMoreInfo" @click="showLocalFolderMoreInfo" /></div>
+    <template v-if="!isIos">
+      <div v-if="localFolders.length" class="ns-group">
+        <nuxt-link v-for="folder in localFolders" :key="folder.id" :to="`/localMedia/folders/${folder.id}`" class="ns-row ns-press !min-h-16"><ui-icon name="folder" fill class="text-primary" /><span class="flex-1 min-w-0 truncate font-semibold">{{ folder.name }}</span><span class="text-on-surface-variant capitalize">{{ folder.mediaType }}s</span><ui-icon name="chevron_right" /></nuxt-link>
       </div>
-      <div v-if="!isAndroid10OrBelow || overrideFolderRestriction" class="flex border-t border-fg/10 my-4 py-4">
-        <div class="flex-grow pr-1">
+      <p v-else class="px-3 text-on-surface-variant">{{ $strings.MessageNoMediaFolders }}</p>
+      <div class="mt-6 grid gap-3">
+        <template v-if="!isAndroid10OrBelow || overrideFolderRestriction">
           <ui-dropdown v-model="newFolderMediaType" :placeholder="$strings.LabelSelectMediaType" :items="mediaTypeItems" />
-        </div>
-        <ui-btn small class="w-28" color="success" @click="selectFolder">{{ $strings.ButtonNewFolder }}</ui-btn>
+          <ui-btn color="filled" @click="selectFolder"><ui-icon name="add" :size="24" />{{ $strings.ButtonNewFolder }}</ui-btn>
+        </template>
+        <template v-else><p class="px-3">{{ $strings.MessageAndroid10Downloads }}</p><ui-btn @click="overrideFolderRestriction = true">{{ $strings.ButtonOverride }}</ui-btn></template>
       </div>
-      <div v-else class="flex border-t border-fg/10 my-4 py-4">
-        <div class="flex-grow pr-1">
-          <p class="text-sm">{{ $strings.MessageAndroid10Downloads }}</p>
-        </div>
-        <ui-btn small class="w-28" color="primary" @click="overrideFolderRestriction = true">{{ $strings.ButtonOverride }}</ui-btn>
-      </div>
-    </div>
+    </template>
   </div>
 </template>
 

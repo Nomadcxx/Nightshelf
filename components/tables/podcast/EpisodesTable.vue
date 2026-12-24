@@ -1,57 +1,28 @@
 <template>
-  <div class="w-full">
-    <!-- Podcast episode downloads queue -->
-    <div v-if="episodeDownloadsQueued.length" class="px-4 py-2 my-2 bg-info bg-opacity-40 text-sm font-semibold rounded-md text-fg relative w-full">
-      <div class="flex items-center">
-        <p class="text-sm py-1">{{ $getString('MessageEpisodesQueuedForDownload', [episodeDownloadsQueued.length]) }}</p>
-        <div class="flex-grow" />
-        <span v-if="isAdminOrUp" class="material-symbols text-xl ml-3 cursor-pointer" @click="clearDownloadQueue">close</span>
-      </div>
+  <section>
+    <p v-if="episodeDownloadsQueued.length" class="flex items-center gap-2 rounded-2xl bg-surface-container-high pl-4 mb-2 min-h-14">
+      <span class="flex-1">{{ $getString('MessageEpisodesQueuedForDownload', [episodeDownloadsQueued.length]) }}</span>
+      <ui-icon-btn v-if="isAdminOrUp" icon="close" borderless :aria-label="$strings.ButtonClear" @click="clearDownloadQueue" />
+    </p>
+    <p v-for="episode in episodesDownloading" :key="episode.id" class="flex items-center gap-3 rounded-2xl bg-surface-container-high px-4 mb-2 min-h-14"><widgets-spinner-icon />{{ $strings.MessageDownloadingEpisode }} "{{ episode.episodeDisplayTitle }}"</p>
+
+    <div class="flex items-center pl-3 mb-2">
+      <h2 class="ns-section-title flex-1">{{ $strings.HeaderEpisodes }} <span class="text-on-surface-variant">{{ episodesFiltered.length }}</span></h2>
+      <ui-icon-btn v-if="isAdminOrUp" icon="search" borderless :loading="fetchingRSSFeed" :disabled="fetchingRSSFeed" :aria-label="$strings.ButtonSearch" @click="searchEpisodes" />
+      <ui-icon-btn icon="filter_alt" :borderless="!(filterKey !== 'all' && episodesAreFiltered)" :aria-label="$strings.ButtonFilterLibrary" @click="showFilters" />
+      <ui-btn color="text" class="!px-2" @click="clickSort">{{ sortText }}<ui-icon :name="sortDesc ? 'arrow_drop_down' : 'arrow_drop_up'" :size="24" /></ui-btn>
     </div>
 
-    <!-- Podcast episodes currently downloading -->
-    <div v-if="episodesDownloading.length" class="px-4 py-2 my-2 bg-success bg-opacity-20 text-sm font-semibold rounded-md text-fg relative w-full">
-      <div v-for="episode in episodesDownloading" :key="episode.id" class="flex items-center">
-        <widgets-loading-spinner />
-        <p class="text-sm py-1 pl-4">{{ $strings.MessageDownloadingEpisode }} "{{ episode.episodeDisplayTitle }}"</p>
-      </div>
+    <div class="grid gap-2">
+      <tables-podcast-episode-row v-for="episode in episodesSorted" :key="episode.id" :episode="episode" :local-episode="localEpisodeMap[episode.id]" :library-item-id="libraryItemId" :local-library-item-id="localLibraryItemId" :is-local="isLocal" :sort-key="sortKey" @addToPlaylist="addEpisodeToPlaylist" />
     </div>
-
-    <div class="flex items-center">
-      <p class="text-lg mb-1 font-semibold">{{ $strings.HeaderEpisodes }} ({{ episodesFiltered.length }})</p>
-
-      <div class="flex-grow" />
-
-      <button v-if="isAdminOrUp && !fetchingRSSFeed" class="outline:none mx-1 pt-0.5 relative" @click="searchEpisodes">
-        <span class="material-symbols text-xl text-fg">search</span>
-      </button>
-      <widgets-loading-spinner v-else-if="fetchingRSSFeed" class="mx-1" />
-
-      <button class="outline:none mx-3 pt-0.5 relative" @click="showFilters">
-        <span class="material-symbols text-xl text-fg">filter_alt</span>
-        <div v-show="filterKey !== 'all' && episodesAreFiltered" class="absolute top-0 right-0 w-1.5 h-1.5 rounded-full bg-success border border-success shadow-sm z-10 pointer-events-none" />
-      </button>
-
-      <div class="flex items-center border border-fg border-opacity-25 rounded px-2" @click="clickSort">
-        <p class="text-sm text-fg">{{ sortText }}</p>
-        <span class="material-symbols ml-1 text-fg">{{ sortDesc ? 'arrow_drop_down' : 'arrow_drop_up' }}</span>
-      </div>
-    </div>
-
-    <template v-for="episode in episodesSorted">
-      <tables-podcast-episode-row :episode="episode" :local-episode="localEpisodeMap[episode.id]" :library-item-id="libraryItemId" :local-library-item-id="localLibraryItemId" :is-local="isLocal" :sort-key="sortKey" :key="episode.id" @addToPlaylist="addEpisodeToPlaylist" />
-    </template>
-
-    <!-- Huhhh?
-        Without anything below the template it will not re-render -->
-    <p>&nbsp;</p>
 
     <modals-dialog v-model="showFiltersModal" title="Episode Filter" :items="filterItems" :selected="filterKey" @action="setFilter" />
 
     <modals-podcast-episodes-feed-modal v-model="showPodcastEpisodeFeed" :library-item="libraryItem" :episodes="podcastFeedEpisodes" />
 
     <modals-order-modal v-model="showSortModal" :order-by.sync="sortKey" :descending.sync="sortDesc" episodes />
-  </div>
+  </section>
 </template>
 
 <script>

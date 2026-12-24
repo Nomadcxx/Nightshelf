@@ -1,65 +1,31 @@
 <template>
-  <div class="w-full h-full px-0 py-4 overflow-y-auto">
-    <!-- Year in review banner shown at the top in December and January -->
+  <div class="w-full h-full overflow-y-auto px-3 pt-2 pb-6 grid grid-cols-1 gap-3 content-start">
     <stats-year-in-review-banner v-if="showYearInReviewBanner" />
 
-    <h1 class="text-xl px-4">
-      {{ $strings.HeaderYourStats }}
-    </h1>
+    <dl class="grid grid-cols-3 gap-1 rounded-3xl overflow-hidden">
+      <div v-for="stat in totals" :key="stat.label" class="flex flex-col-reverse justify-end bg-surface-container p-4"><dt class="text-[0.9375rem] leading-snug text-on-surface-variant">{{ stat.label }}</dt><dd class="ns-title text-3xl">{{ stat.value }}</dd></div>
+    </dl>
 
-    <div class="flex text-center justify-center">
-      <div class="flex p-2">
-        <div class="px-3">
-          <p class="text-4xl md:text-5xl font-bold">{{ $formatNumber(userItemsFinished.length) }}</p>
-          <p class="text-xs md:text-sm text-fg-muted">{{ $strings.LabelStatsItemsFinished }}</p>
+    <stats-daily-listening-chart :listening-stats="listeningStats" />
+
+    <section>
+      <h2 class="ns-section-title px-3 pt-3 pb-2">{{ $strings.HeaderStatsRecentSessions }}</h2>
+      <p v-if="!mostRecentListeningSessions.length" class="px-3">{{ $strings.MessageNoListeningSessions }}</p>
+      <div v-else class="ns-group">
+        <div v-for="item in mostRecentListeningSessions" :key="item.id" class="ns-row !min-h-16">
+          <span class="flex-1 min-w-0"><span class="block truncate font-semibold">{{ shortTitle(item.mediaMetadata && item.mediaMetadata.title) }}</span><span class="block text-sm text-on-surface-variant">{{ $dateDistanceFromNow(item.updatedAt) }}</span></span>
+          <span class="flex-none font-bold">{{ $elapsedPretty(item.timeListening) }}</span>
         </div>
       </div>
+    </section>
 
-      <div class="flex p-2">
-        <div class="px-1">
-          <p class="text-4xl md:text-5xl font-bold">{{ $formatNumber(totalDaysListened) }}</p>
-          <p class="text-xs md:text-sm text-fg-muted">{{ $strings.LabelStatsDaysListened }}</p>
-        </div>
-      </div>
-
-      <div class="flex p-2">
-        <div class="px-1">
-          <p class="text-4xl md:text-5xl font-bold">{{ $formatNumber(totalMinutesListening) }}</p>
-          <p class="text-xs md:text-sm text-fg-muted">{{ $strings.LabelStatsMinutesListening }}</p>
-        </div>
-      </div>
-    </div>
-    <div class="flex flex-col md:flex-row overflow-hidden max-w-full">
-      <stats-daily-listening-chart :listening-stats="listeningStats" class="lg:scale-100 transform scale-90 px-0" />
-      <div class="w-80 my-6 mx-auto">
-        <div class="flex mb-4 items-center">
-          <h1 class="text-2xl">{{ $strings.HeaderStatsRecentSessions }}</h1>
-          <div class="flex-grow" />
-        </div>
-        <p v-if="!mostRecentListeningSessions.length">{{ $strings.MessageNoListeningSessions }}</p>
-        <template v-for="(item, index) in mostRecentListeningSessions">
-          <div :key="item.id" class="w-full py-0.5">
-            <div class="flex items-center mb-1">
-              <p class="text-sm text-fg-muted w-8 min-w-8">{{ index + 1 }}.&nbsp;</p>
-              <div class="w-56">
-                <p class="text-sm text-fg truncate">{{ item.mediaMetadata ? item.mediaMetadata.title : '' }}</p>
-                <p class="text-xs text-fg-muted">{{ $dateDistanceFromNow(item.updatedAt) }}</p>
-              </div>
-              <div class="w-16 min-w-16 text-right">
-                <p class="text-xs font-bold">{{ $elapsedPretty(item.timeListening) }}</p>
-              </div>
-            </div>
-          </div>
-        </template>
-      </div>
-    </div>
-
-    <!-- Year in review banner shown at the bottom Feb - Nov -->
     <stats-year-in-review-banner v-if="!showYearInReviewBanner" />
   </div>
 </template>
 
 <script>
+import { shortTitle } from '@/utils/bookTitle'
+
 export default {
   data() {
     return {
@@ -76,6 +42,13 @@ export default {
     }
   },
   computed: {
+    totals() {
+      return [
+        { label: this.$strings.LabelStatsItemsFinished, value: this.$formatNumber(this.userItemsFinished.length) },
+        { label: this.$strings.LabelStatsDaysListened, value: this.$formatNumber(this.totalDaysListened) },
+        { label: this.$strings.LabelStatsMinutesListening, value: this.$formatNumber(this.totalMinutesListening) }
+      ]
+    },
     user() {
       return this.$store.state.user.user
     },
@@ -105,6 +78,7 @@ export default {
     }
   },
   methods: {
+    shortTitle,
     async init() {
       this.listeningStats = await this.$nativeHttp.get(`/api/me/listening-stats`).catch((err) => {
         console.error('Failed to load listening sesions', err)

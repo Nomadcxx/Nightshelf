@@ -1,6 +1,9 @@
 import { CapacitorHttp } from '@capacitor/core'
 
 export default function ({ store, $db, $socket }, inject) {
+  // Server connection config id -> refresh in flight
+  const refreshes = new Map()
+
   const nativeHttp = {
     async request(method, _url, data, options = {}) {
       // When authorizing before a config is set, server config gets passed in as an option
@@ -61,73 +64,75 @@ export default function ({ store, $db, $socket }, inject) {
      * @returns {Promise} - Promise that resolves with the response data
      */
     async handleTokenRefresh(method, url, data, headers, options, serverConnectionConfig) {
+      // A request sent before a refresh can be refused after it. The current token
+      // is already newer than the one it used, so there is nothing to refresh.
+      const currentToken = store.getters?.['user/getToken']
+      const usedToken = headers.Authorization?.replace('Bearer ', '')
+      const alreadyRefreshed = currentToken && usedToken && usedToken !== currentToken && store.state?.user?.serverConnectionConfig?.id === serverConnectionConfig?.id
+
+      const accessToken = alreadyRefreshed ? currentToken : await this.refreshOnce(serverConnectionConfig)
+
+      const retryResponse = await CapacitorHttp.request({
+        method,
+        url,
+        data,
+        headers: {
+          ...headers,
+          Authorization: `Bearer ${accessToken}`
+        },
+        ...options
+      })
+
+      if (retryResponse.status >= 400) {
+        console.error(`[nativeHttp] Retry request failed with status ${retryResponse.status}`)
+        const message = typeof retryResponse.data === 'string' ? retryResponse.data : `HTTP ${retryResponse.status}`
+        throw new Error(message)
+      }
+
+      return retryResponse.data
+    },
+
+    /**
+     * Refresh tokens are single use: a second refresh with the same one is refused
+     * and would log the user out. Every caller, from either HTTP client, therefore
+     * shares the refresh already in flight.
+     * @param {{ id: string, address: string, version: string }} serverConnectionConfig
+     * @returns {Promise<string>} the new access token
+     */
+    refreshOnce(serverConnectionConfig) {
+      const id = serverConnectionConfig?.id
+      if (!id) return Promise.reject(new Error('No server connection available'))
+      if (!refreshes.has(id)) {
+        refreshes.set(
+          id,
+          this.refreshTokens(serverConnectionConfig).finally(() => refreshes.delete(id))
+        )
+      }
+      return refreshes.get(id)
+    },
+
+    async refreshTokens(serverConnectionConfig) {
       try {
-        console.log('[nativeHttp] Attempting to refresh token...')
-
-        if (!serverConnectionConfig?.id) {
-          console.error('[nativeHttp] No server connection config ID available for token refresh')
-          throw new Error('No server connection available')
-        }
-
-        // Get refresh token from secure storage
         const refreshToken = await $db.getRefreshToken(serverConnectionConfig.id)
-        if (!refreshToken) {
-          console.error('[nativeHttp] No refresh token available')
-          throw new Error('No refresh token available')
-        }
+        if (!refreshToken) throw new Error('No refresh token available')
 
-        // Attempt to refresh the token
         const refreshResult = await this.refreshAccessToken(refreshToken, serverConnectionConfig.address)
-        if (refreshResult?._permanentFailure) {
-          console.error('[nativeHttp] Token refresh permanently rejected - logging out')
-          const err = new Error('Token refresh permanently failed (server rejected refresh token)')
-          err.permanent = true
-          throw err
-        }
         if (refreshResult?._transientFailure) {
-          console.error('[nativeHttp] Token refresh failed (transient): keeping credentials')
-          const err = new Error('Token refresh failed with status ' + refreshResult.status + ' (server may be temporarily unavailable)')
-          err.transient = true
-          throw err
+          throw new Error(`Token refresh failed with status ${refreshResult.status} (server may be temporarily unavailable)`)
         }
         if (!refreshResult?.accessToken) {
-          console.error('[nativeHttp] Failed to refresh access token')
-          const err = new Error('Failed to refresh access token')
+          const err = new Error('Server rejected the refresh token')
           err.permanent = true
           throw err
         }
 
-        // Update the store with new tokens
         await this.updateTokens(refreshResult, serverConnectionConfig)
-
-        // Retry the original request with the new token
-        console.log('[nativeHttp] Retrying original request with new token...')
-        const retryResponse = await CapacitorHttp.request({
-          method,
-          url,
-          data,
-          headers: {
-            ...headers,
-            Authorization: `Bearer ${refreshResult.accessToken}`
-          },
-          ...options
-        })
-
-        if (retryResponse.status >= 400) {
-          console.error(`[nativeHttp] Retry request failed with status ${retryResponse.status}`)
-          const message = typeof retryResponse.data === 'string' ? retryResponse.data : `HTTP ${retryResponse.status}`
-          throw new Error(message)
-        }
-
-        return retryResponse.data
+        return refreshResult.accessToken
       } catch (error) {
         console.error('[nativeHttp] Token refresh failed:', error)
-
-        // Only log out when the refresh token was permanently rejected.
-        // Retry and configuration failures must keep the refreshed credentials.
-        if (error?.permanent) {
-          await this.handleRefreshFailure(serverConnectionConfig?.id)
-        }
+        // Only a rejected refresh token ends the session. Network and server
+        // trouble must keep the credentials.
+        if (error?.permanent) await this.handleRefreshFailure(serverConnectionConfig.id)
         throw error
       }
     },

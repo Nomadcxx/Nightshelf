@@ -1,13 +1,8 @@
 <template>
-  <div>
-    <div id="bookshelf" class="w-full h-full p-4 overflow-y-auto">
-      <ui-state-message v-if="viewState !== 'ready'" :state="viewState" @retry="init" />
-
-      <div class="flex flex-wrap justify-center">
-        <template v-for="author in authors">
-          <cards-author-card :key="author.id" :author="author" :width="cardWidth" :height="cardHeight" class="p-2" />
-        </template>
-      </div>
+  <div class="px-4 pt-2 pb-6">
+    <ui-state-message v-if="viewState !== 'ready'" :state="viewState" @retry="init" />
+    <div class="grid gap-x-3 gap-y-6 justify-items-center" style="grid-template-columns: repeat(auto-fill, minmax(104px, 1fr))">
+      <cards-author-card v-for="author in authors" :key="author.id" :author="author" :width="104" />
     </div>
   </div>
 </template>
@@ -21,16 +16,12 @@ export default {
       loading: true,
       loadError: null,
       authors: [],
-      loadedLibraryId: null,
-      cardWidth: 200
+      loadedLibraryId: null
     }
   },
   computed: {
     currentLibraryId() {
       return this.$store.state.libraries.currentLibraryId
-    },
-    cardHeight() {
-      return this.cardWidth * 1.25
     },
     viewState() {
       return resolveViewState({
@@ -43,7 +34,6 @@ export default {
   },
   methods: {
     async init() {
-      this.cardWidth = (window.innerWidth - 64) / 2
       if (!this.currentLibraryId) {
         return
       }

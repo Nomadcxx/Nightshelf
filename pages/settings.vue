@@ -1,217 +1,65 @@
 <template>
-  <div class="w-full h-full px-4 py-8 overflow-y-auto">
-    <div class="max-w-xl">
-      <section>
-        <p class="font-mono text-xxs uppercase tracking-wider text-fg-muted">Appearance</p>
-        <div class="mt-2">
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelTheme }}</p>
-            <div @click.stop="showThemeOptions">
-              <ui-text-input :value="themeOption" readonly append-icon="expand_more" class="settings-readonly-value" style="max-width: 200px" />
-            </div>
-          </div>
-          <div class="py-3">
-            <p class="mb-2 text-sm">{{ $strings.LabelDefaultLibraryView }}</p>
-            <ui-facet-strip prompt="VIEW" :aria-label="$strings.LabelDefaultLibraryView" :value="libraryViewMode" :items="libraryViewModeOptions" @select="setLibraryViewMode" />
-            <p class="mt-2 text-xs leading-relaxed text-fg-muted">{{ $strings.MessageDefaultLibraryViewDescription }}</p>
-          </div>
-          <div class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click="toggleEnableAltView">
-              <ui-toggle-switch v-model="enableBookshelfView" @input="saveSettings" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelUseBookshelfView }}</p>
-          </div>
-          <!-- screen.orientation.lock not supported on iOS webview -->
-          <div v-if="!isiOS" class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click.stop="toggleLockOrientation">
-              <ui-toggle-switch v-model="lockCurrentOrientation" class="pointer-events-none" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelLockOrientation }}</p>
-          </div>
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelHapticFeedback }}</p>
-            <div @click.stop="showHapticFeedbackOptions">
-              <ui-text-input :value="hapticFeedbackOption" readonly append-icon="expand_more" class="settings-readonly-value" style="max-width: 200px" />
-            </div>
-          </div>
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelMotionAndEffects }}</p>
-            <div @click.stop="showMotionPreferenceOptions">
-              <ui-text-input :value="motionPreferenceOption" readonly append-icon="expand_more" class="settings-readonly-value" style="max-width: 200px" />
-            </div>
-          </div>
+  <div class="w-full h-full px-3 pt-2 pb-6 overflow-y-auto">
+    <section class="mb-6">
+      <h2 class="ns-section-title px-3 mb-2">{{ $strings.HeaderUserInterfaceSettings || "Appearance" }}</h2>
+      <div class="ns-group">
+        <ui-setting-select :label="$strings.LabelTheme" :value="themeOption" @click="showThemeOptions" />
+        <div class="px-5 py-3">
+          <p class="font-semibold mb-2">{{ $strings.LabelDefaultLibraryView }}</p>
+          <div class="ns-segments"><button v-for="option in libraryViewModeOptions" :key="option.value" type="button" class="ns-press" :aria-pressed="option.value === libraryViewMode ? 'true' : 'false'" @click="setLibraryViewMode(option.value)">{{ option.label }}</button></div>
         </div>
-      </section>
+        <ui-setting-switch v-if="!isiOS" :value="lockCurrentOrientation" :label="$strings.LabelLockOrientation" @input="toggleLockOrientation" />
+        <ui-setting-select :label="$strings.LabelHapticFeedback" :value="hapticFeedbackOption" @click="showHapticFeedbackOptions" />
+        <ui-setting-select :label="$strings.LabelMotionAndEffects" :value="motionPreferenceOption" @click="showMotionPreferenceOptions" />
+      </div>
+    </section>
+    <section class="mb-6">
+      <h2 class="ns-section-title px-3 mb-2">{{ $strings.HeaderPlaybackSettings || "Playback" }}</h2>
+      <div class="ns-group">
+        <ui-setting-select :label="$strings.LabelJumpBackwardsTime" :value="jumpBackwardsOption" @click="showJumpBackwardsOptions" />
+        <ui-setting-select :label="$strings.LabelJumpForwardsTime" :value="jumpForwardOption" @click="showJumpForwardOptions" />
+        <ui-setting-switch v-model="settings.disableAutoRewind" :label="$strings.LabelDisableAutoRewind" @input="saveSettings" />
+        <ui-setting-switch v-if="!isiOS" v-model="settings.enableMp3IndexSeeking" :label="$strings.LabelEnableMp3IndexSeeking" @info="showConfirmMp3IndexSeeking" @input="saveSettings" />
+        <ui-setting-switch v-model="settings.allowSeekingOnMediaControls" :label="$strings.LabelAllowSeekingOnMediaControls" @input="saveSettings" />
+      </div>
+    </section>
+    <section class="mb-6">
+      <h2 class="ns-section-title px-3 mb-2">{{ $strings.LabelSleepTimer }}</h2>
+      <div class="ns-group">
+        <ui-setting-switch v-if="!isiOS" v-model="settings.disableShakeToResetSleepTimer" :label="$strings.LabelDisableShakeToReset" @info="showInfo('disableShakeToResetSleepTimer')" @input="saveSettings" />
+        <ui-setting-select v-if="!isiOS && !settings.disableShakeToResetSleepTimer" :label="$strings.LabelShakeSensitivity" :value="shakeSensitivityOption" @click="showShakeSensitivityOptions" />
+        <ui-setting-switch v-model="settings.disableSleepTimerFadeOut" :label="$strings.LabelDisableAudioFadeOut" @info="showInfo('disableSleepTimerFadeOut')" @input="saveSettings" />
+        <ui-setting-switch v-if="!isiOS" v-model="settings.disableSleepTimerResetFeedback" :label="$strings.LabelDisableVibrateOnReset" @info="showInfo('disableSleepTimerResetFeedback')" @input="saveSettings" />
+        <ui-setting-switch v-if="!isiOS" v-model="settings.enableSleepTimerAlmostDoneChime" :label="$strings.LabelSleepTimerAlmostDoneChime" @info="showInfo('enableSleepTimerAlmostDoneChime')" @input="saveSettings" />
+        <ui-setting-switch v-if="!isiOS" v-model="settings.autoSleepTimer" :label="$strings.LabelAutoSleepTimer" @info="showInfo('autoSleepTimer')" @input="saveSettings" />
+        <label v-if="settings.autoSleepTimer" class="ns-row !min-h-16"><span class="flex-1 font-semibold">{{ $strings.LabelStartTime }}</span><ui-text-input v-model="settings.autoSleepTimerStartTime" type="time" class="w-32 flex-none" @input="autoSleepTimerTimeUpdated" /></label>
+        <label v-if="settings.autoSleepTimer" class="ns-row !min-h-16"><span class="flex-1 font-semibold">{{ $strings.LabelEndTime }}</span><ui-text-input v-model="settings.autoSleepTimerEndTime" type="time" class="w-32 flex-none" @input="autoSleepTimerTimeUpdated" /></label>
+        <ui-setting-select v-if="settings.autoSleepTimer" :label="$strings.LabelSleepTimer" :value="sleepTimerLengthOption" @click="showSleepTimerOptions" />
+        <ui-setting-switch v-if="settings.autoSleepTimer" v-model="settings.autoSleepTimerAutoRewind" :label="$strings.LabelAutoSleepTimerAutoRewind" @info="showInfo('autoSleepTimerAutoRewind')" @input="saveSettings" />
+        <ui-setting-select v-if="settings.autoSleepTimerAutoRewind" :label="$strings.LabelAutoRewindTime" :value="autoSleepTimerRewindLengthOption" @click="showAutoSleepTimerRewindOptions" />
+      </div>
+    </section>
+    <section class="mb-6">
+      <h2 class="ns-section-title px-3 mb-2">{{ $strings.HeaderDataSettings || "Data" }}</h2>
+      <div class="ns-group">
+        <ui-setting-select :label="$strings.LabelDownloadUsingCellular" :value="downloadUsingCellularOption" @click="showDownloadUsingCellularOptions" />
+        <ui-setting-select :label="$strings.LabelStreamingUsingCellular" :value="streamingUsingCellularOption" @click="showStreamingUsingCellularOptions" />
+      </div>
+    </section>
+    <section v-if="!isiOS" class="mb-6">
+      <h2 class="ns-section-title px-3 mb-2">Android Auto</h2>
+      <div class="ns-group">
+        <label class="ns-row !min-h-16"><span class="flex-1 font-semibold">{{ $strings.LabelAndroidAutoBrowseLimitForGrouping }}</span><ui-text-input v-model="settings.androidAutoBrowseLimitForGrouping" type="number" class="w-32 flex-none" @input="androidAutoBrowseLimitForGroupingUpdated" /></label>
+        <ui-setting-select :label="$strings.LabelAndroidAutoBrowseSeriesSequenceOrder" :value="androidAutoBrowseSeriesSequenceOrderOption" @click="showAndroidAutoBrowseSeriesSequenceOrderOptions" />
+      </div>
+    </section>
 
-      <section class="mt-8 pt-8 border-t border-border">
-        <p class="font-mono text-xxs uppercase tracking-wider text-fg-muted">Playback</p>
-        <div class="mt-2">
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelJumpBackwardsTime }}</p>
-            <div @click.stop="showJumpBackwardsOptions">
-              <ui-text-input :value="jumpBackwardsOption" readonly append-icon="expand_more" class="settings-readonly-value" style="width: 145px; max-width: 145px" />
-            </div>
-          </div>
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelJumpForwardsTime }}</p>
-            <div @click.stop="showJumpForwardOptions">
-              <ui-text-input :value="jumpForwardOption" readonly append-icon="expand_more" class="settings-readonly-value" style="width: 145px; max-width: 145px" />
-            </div>
-          </div>
-          <div class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click="toggleDisableAutoRewind">
-              <ui-toggle-switch v-model="settings.disableAutoRewind" @input="saveSettings" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelDisableAutoRewind }}</p>
-          </div>
-          <div v-if="!isiOS" class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click="toggleEnableMp3IndexSeeking">
-              <ui-toggle-switch v-model="settings.enableMp3IndexSeeking" @input="saveSettings" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelEnableMp3IndexSeeking }}</p>
-            <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showConfirmMp3IndexSeeking" />
-          </div>
-          <div class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click="toggleAllowSeekingOnMediaControls">
-              <ui-toggle-switch v-model="settings.allowSeekingOnMediaControls" @input="saveSettings" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelAllowSeekingOnMediaControls }}</p>
-          </div>
-
-          <template v-if="!isiOS">
-            <div class="flex items-center py-3">
-              <div class="w-10 flex justify-center" @click="toggleDisableShakeToResetSleepTimer">
-                <ui-toggle-switch v-model="settings.disableShakeToResetSleepTimer" @input="saveSettings" />
-              </div>
-              <p class="pl-4">{{ $strings.LabelDisableShakeToReset }}</p>
-              <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('disableShakeToResetSleepTimer')" />
-            </div>
-            <div v-if="!settings.disableShakeToResetSleepTimer" class="py-3 flex items-center">
-              <p class="pr-4 w-36">{{ $strings.LabelShakeSensitivity }}</p>
-              <div @click.stop="showShakeSensitivityOptions">
-                <ui-text-input :value="shakeSensitivityOption" readonly append-icon="expand_more" class="settings-readonly-value" style="width: 145px; max-width: 145px" />
-              </div>
-            </div>
-          </template>
-          <div class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click="toggleDisableSleepTimerFadeOut">
-              <ui-toggle-switch v-model="settings.disableSleepTimerFadeOut" @input="saveSettings" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelDisableAudioFadeOut }}</p>
-            <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('disableSleepTimerFadeOut')" />
-          </div>
-          <template v-if="!isiOS">
-            <div class="flex items-center py-3">
-              <div class="w-10 flex justify-center" @click="toggleDisableSleepTimerResetFeedback">
-                <ui-toggle-switch v-model="settings.disableSleepTimerResetFeedback" @input="saveSettings" />
-              </div>
-              <p class="pl-4">{{ $strings.LabelDisableVibrateOnReset }}</p>
-              <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('disableSleepTimerResetFeedback')" />
-            </div>
-            <div class="flex items-center py-3">
-              <div class="w-10 flex justify-center" @click="toggleSleepTimerAlmostDoneChime">
-                <ui-toggle-switch v-model="settings.enableSleepTimerAlmostDoneChime" @input="saveSettings" />
-              </div>
-              <p class="pl-4">{{ $strings.LabelSleepTimerAlmostDoneChime }}</p>
-              <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('enableSleepTimerAlmostDoneChime')" />
-            </div>
-            <div class="flex items-center py-3">
-              <div class="w-10 flex justify-center" @click="toggleAutoSleepTimer">
-                <ui-toggle-switch v-model="settings.autoSleepTimer" @input="saveSettings" />
-              </div>
-              <p class="pl-4">{{ $strings.LabelAutoSleepTimer }}</p>
-              <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('autoSleepTimer')" />
-            </div>
-          </template>
-          <div v-if="settings.autoSleepTimer" class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelStartTime }}</p>
-            <ui-text-input type="time" v-model="settings.autoSleepTimerStartTime" class="settings-readonly-value" style="width: 145px; max-width: 145px" @input="autoSleepTimerTimeUpdated" />
-          </div>
-          <div v-if="settings.autoSleepTimer" class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelEndTime }}</p>
-            <ui-text-input type="time" v-model="settings.autoSleepTimerEndTime" class="settings-readonly-value" style="width: 145px; max-width: 145px" @input="autoSleepTimerTimeUpdated" />
-          </div>
-          <div v-if="settings.autoSleepTimer" class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelSleepTimer }}</p>
-            <div @click.stop="showSleepTimerOptions">
-              <ui-text-input :value="sleepTimerLengthOption" readonly append-icon="expand_more" class="settings-readonly-value" style="width: 145px; max-width: 145px" />
-            </div>
-          </div>
-          <div v-if="settings.autoSleepTimer" class="flex items-center py-3">
-            <div class="w-10 flex justify-center" @click="toggleAutoSleepTimerAutoRewind">
-              <ui-toggle-switch v-model="settings.autoSleepTimerAutoRewind" @input="saveSettings" />
-            </div>
-            <p class="pl-4">{{ $strings.LabelAutoSleepTimerAutoRewind }}</p>
-            <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('autoSleepTimerAutoRewind')" />
-          </div>
-          <div v-if="settings.autoSleepTimerAutoRewind" class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelAutoRewindTime }}</p>
-            <div @click.stop="showAutoSleepTimerRewindOptions">
-              <ui-text-input :value="autoSleepTimerRewindLengthOption" readonly append-icon="expand_more" class="settings-readonly-value" style="width: 145px; max-width: 145px" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="mt-8 pt-8 border-t border-border">
-        <p class="font-mono text-xxs uppercase tracking-wider text-fg-muted">Downloads</p>
-        <div class="mt-2">
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelDownloadUsingCellular }}</p>
-            <div @click.stop="showDownloadUsingCellularOptions">
-              <ui-text-input :value="downloadUsingCellularOption" readonly append-icon="expand_more" class="settings-readonly-value" style="max-width: 200px" />
-            </div>
-          </div>
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelStreamingUsingCellular }}</p>
-            <div @click.stop="showStreamingUsingCellularOptions">
-              <ui-text-input :value="streamingUsingCellularOption" readonly append-icon="expand_more" class="settings-readonly-value" style="max-width: 200px" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="!isiOS" class="mt-8 pt-8 border-t border-border">
-        <p class="font-mono text-xxs uppercase tracking-wider text-fg-muted">Android Auto</p>
-        <div class="mt-2">
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelAndroidAutoBrowseLimitForGrouping }}</p>
-            <ui-text-input type="number" v-model="settings.androidAutoBrowseLimitForGrouping" class="settings-readonly-value" style="width: 145px; max-width: 145px" @input="androidAutoBrowseLimitForGroupingUpdated" />
-            <ui-ph-icon name="info" :size="20" class="ml-2 text-fg-muted" @click.native.stop="showInfo('androidAutoBrowseLimitForGrouping')" />
-          </div>
-          <div class="py-3 flex items-center">
-            <p class="pr-4 w-36">{{ $strings.LabelAndroidAutoBrowseSeriesSequenceOrder }}</p>
-            <div @click.stop="showAndroidAutoBrowseSeriesSequenceOrderOptions">
-              <ui-text-input :value="androidAutoBrowseSeriesSequenceOrderOption" readonly append-icon="expand_more" class="settings-readonly-value" style="max-width: 200px" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="mt-8 pt-8 border-t border-border pb-8">
-        <p class="font-mono text-xxs uppercase tracking-wider text-fg-muted">About</p>
-        <div class="mt-2 py-3 flex items-center">
-          <p class="pr-4 w-36">Nightshelf</p>
-          <p class="font-mono text-sm text-fg-muted">{{ $config.version }}</p>
-        </div>
-      </section>
-    </div>
-
-    <div v-show="loading" class="w-full h-full absolute top-0 left-0 flex items-center justify-center z-10">
-      <ui-loading-indicator />
-    </div>
-
-    <modals-dialog v-model="showMoreMenuDialog" :items="moreMenuItems" :selected="moreMenuSelected" @action="clickMenuAction" />
+    <div v-show="loading" class="fixed inset-0 flex items-center justify-center z-10"><ui-loading-indicator /></div>
+    <modals-dialog v-model="showMoreMenuDialog" :title="moreMenuTitle" :items="moreMenuItems" :selected="moreMenuSelected" @action="clickMenuAction" />
     <modals-sleep-timer-length-modal v-model="showSleepTimerLengthModal" @change="sleepTimerLengthModalSelection" />
     <modals-auto-sleep-timer-rewind-length-modal v-model="showAutoSleepTimerRewindLengthModal" @change="showAutoSleepTimerRewindLengthModalSelection" />
   </div>
 </template>
-
-<style scoped>
-:deep(.settings-readonly-value input) {
-  font-family: 'JetBrains Mono', 'Ubuntu Mono', monospace;
-}
-</style>
 
 <script>
 import { Dialog } from '@capacitor/dialog'
@@ -387,15 +235,6 @@ export default {
     }
   },
   computed: {
-    // This is flipped because alt view was the default until v0.9.61-beta
-    enableBookshelfView: {
-      get() {
-        return !this.settings.enableAltView
-      },
-      set(val) {
-        this.settings.enableAltView = !val
-      }
-    },
     isiOS() {
       return this.$platform === 'ios'
     },
@@ -481,6 +320,20 @@ export default {
           value: value
         }))
       return []
+    },
+    moreMenuTitle() {
+      const labels = {
+        theme: 'LabelTheme',
+        hapticFeedback: 'LabelHapticFeedback',
+        motionPreference: 'LabelMotionAndEffects',
+        shakeSensitivity: 'LabelShakeSensitivity',
+        jumpForward: 'LabelJumpForwardsTime',
+        jumpBackwards: 'LabelJumpBackwardsTime',
+        downloadUsingCellular: 'LabelDownloadUsingCellular',
+        streamingUsingCellular: 'LabelStreamingUsingCellular',
+        androidAutoBrowseSeriesSequenceOrder: 'LabelAndroidAutoBrowseSeriesSequenceOrder'
+      }
+      return this.$strings[labels[this.moreMenuSetting]]
     },
     moreMenuSelected() {
       if (this.moreMenuSetting === 'jumpForward') return this.settings.jumpForwardTime
@@ -626,46 +479,6 @@ export default {
       if (!confirmResult.value) {
         window.open('https://exoplayer.dev/troubleshooting.html#why-is-seeking-inaccurate-in-some-mp3-files', '_blank')
       }
-    },
-    toggleEnableMp3IndexSeeking() {
-      this.settings.enableMp3IndexSeeking = !this.settings.enableMp3IndexSeeking
-      this.saveSettings()
-    },
-    toggleAutoSleepTimer() {
-      this.settings.autoSleepTimer = !this.settings.autoSleepTimer
-      this.saveSettings()
-    },
-    toggleAutoSleepTimerAutoRewind() {
-      this.settings.autoSleepTimerAutoRewind = !this.settings.autoSleepTimerAutoRewind
-      this.saveSettings()
-    },
-    toggleDisableSleepTimerFadeOut() {
-      this.settings.disableSleepTimerFadeOut = !this.settings.disableSleepTimerFadeOut
-      this.saveSettings()
-    },
-    toggleDisableShakeToResetSleepTimer() {
-      this.settings.disableShakeToResetSleepTimer = !this.settings.disableShakeToResetSleepTimer
-      this.saveSettings()
-    },
-    toggleDisableSleepTimerResetFeedback() {
-      this.settings.disableSleepTimerResetFeedback = !this.settings.disableSleepTimerResetFeedback
-      this.saveSettings()
-    },
-    toggleSleepTimerAlmostDoneChime() {
-      this.settings.enableSleepTimerAlmostDoneChime = !this.settings.enableSleepTimerAlmostDoneChime
-      this.saveSettings()
-    },
-    toggleDisableAutoRewind() {
-      this.settings.disableAutoRewind = !this.settings.disableAutoRewind
-      this.saveSettings()
-    },
-    toggleEnableAltView() {
-      this.settings.enableAltView = !this.settings.enableAltView
-      this.saveSettings()
-    },
-    toggleAllowSeekingOnMediaControls() {
-      this.settings.allowSeekingOnMediaControls = !this.settings.allowSeekingOnMediaControls
-      this.saveSettings()
     },
     getCurrentOrientation() {
       const orientation = window.screen?.orientation || {}

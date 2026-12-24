@@ -1,45 +1,42 @@
 <template>
-  <div class="w-full h-full">
-    <home-bookshelf-nav-bar />
-    <home-bookshelf-toolbar v-show="!hideToolbar" />
-    <div id="bookshelf-wrapper" class="main-content overflow-y-auto overflow-x-hidden relative" :class="hideToolbar ? 'no-toolbar' : ''">
+  <div class="w-full h-full flex flex-col">
+    <template v-if="$route.name !== 'bookshelf'">
+      <home-library-tabs v-if="!hasBackBar" />
+      <home-bookshelf-toolbar v-if="!ownHeading" class="flex-none" />
+    </template>
+    <div id="bookshelf-wrapper" class="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden relative">
       <nuxt-child />
+    </div>
+    <div v-if="$route.name === 'bookshelf-library'" class="ns-segments flex-none px-3 py-2">
+      <button v-for="section in sections" :key="section.id" type="button" class="ns-press !min-h-[56px]" :aria-pressed="section.id === $store.state.globals.librarySection ? 'true' : 'false'" @click="select(section.id)">{{ section.text }}</button>
     </div>
   </div>
 </template>
 
 <script>
 export default {
-  data() {
-    return {}
-  },
   computed: {
-    hideToolbar() {
-      return this.isHome || this.isLatest || this.isPodcastSearch
+    /** Screens opened from a list, which carry Back and a title in place of the tabs. */
+    hasBackBar() {
+      return this.$route.name === 'bookshelf-series-id' || this.$route.name === 'bookshelf-categories-id'
     },
-    isHome() {
-      return this.$route.name === 'bookshelf'
+    ownHeading() {
+      return this.$route.name === 'bookshelf-categories-id' || this.$route.name === 'bookshelf-latest' || this.$route.name === 'bookshelf-add-podcast'
     },
-    isLatest() {
-      return this.$route.name === 'bookshelf-latest'
-    },
-    isPodcastSearch() {
-      return this.$route.name === 'bookshelf-add-podcast'
+    sections() {
+      const isPodcast = this.$store.getters['libraries/getCurrentLibraryMediaType'] === 'podcast'
+      return [
+        { id: 'progress', text: this.$strings.LabelInProgress },
+        { id: 'downloaded', text: this.$strings.LabelDownloaded },
+        { id: 'all', text: isPodcast ? this.$strings.LabelAllPodcasts : this.$strings.LabelAllBooks }
+      ]
+    }
+  },
+  methods: {
+    async select(section) {
+      this.$store.commit('globals/setLibrarySection', section)
+      await this.$hapticsImpact()
     }
   }
 }
 </script>
-
-<style>
-.main-content {
-  height: calc(100% - 72px);
-  max-height: calc(100% - 72px);
-  min-height: calc(100% - 72px);
-  max-width: 100vw;
-}
-.main-content.no-toolbar {
-  height: calc(100% - 36px);
-  max-height: calc(100% - 36px);
-  min-height: calc(100% - 36px);
-}
-</style>

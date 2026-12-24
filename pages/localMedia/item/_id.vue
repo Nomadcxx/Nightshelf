@@ -1,129 +1,46 @@
 <template>
-  <div class="w-full h-full py-6 px-2">
-    <div v-if="localLibraryItem" class="w-full h-full">
-      <div class="px-2 flex items-center mb-2">
-        <p class="text-base font-semibold truncate">{{ mediaMetadata.title }}</p>
-        <div class="flex-grow" />
-
-        <button v-if="audioTracks.length && !isPodcast" class="shadow-sm text-success flex items-center justify-center rounded-full mx-2" @click.stop="play">
-          <span class="material-symbols fill" style="font-size: 2rem">play_arrow</span>
-        </button>
-        <span class="material-symbols text-2xl" @click="showItemDialog">more_vert</span>
+  <div class="w-full h-full flex flex-col">
+    <div v-if="localLibraryItem" class="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-6">
+      <div class="flex items-start pl-3">
+        <div class="flex-1 min-w-0">
+          <h1 class="ns-title text-3xl">{{ mediaMetadata.title }}</h1>
+          <p class="mt-2 text-on-surface-variant"><template v-if="!isIos">{{ $strings.LabelFolder }}: {{ folderName }} · </template>{{ $bytesPretty(totalLibraryItemSize) }}</p>
+          <p class="text-on-surface-variant break-all">{{ libraryItemId ? $getString('LabelLinkedToServer', [liServerAddress]) : $strings.LabelNotLinkedToServer }}</p>
+        </div>
+        <ui-icon-btn icon="more_vert" borderless :aria-label="$strings.ButtonMoreOptions" @click="showItemDialog" />
       </div>
+      <ui-btn v-if="audioTracks.length && !isPodcast" color="filled" class="w-full mt-4" @click="play"><ui-icon name="play_arrow" fill :size="28" />{{ $strings.ButtonPlay }}</ui-btn>
 
-      <p v-if="!isIos" class="px-2 text-sm mb-0.5 text-fg-muted">{{ $strings.LabelFolder }}: {{ folderName }}</p>
-
-      <p class="px-2 mb-4 text-xs text-fg-muted">{{ libraryItemId ? 'Linked to item on server ' + liServerAddress : 'Not linked to server item' }}</p>
-
-      <div class="w-full max-w-full media-item-container overflow-y-auto overflow-x-hidden relative pb-4" :class="{ 'media-order-changed': orderChanged }">
-        <div v-if="!isPodcast && audioTracksCopy.length" class="w-full py-2">
-          <div class="flex justify-between items-center mb-2">
-            <p class="text-base">Audio Tracks ({{ audioTracks.length }})</p>
-            <p class="text-xs text-fg-muted px-2">{{ $strings.LabelTotalSize }}: {{ $bytesPretty(totalAudioSize) }}</p>
-          </div>
-
-          <draggable v-model="audioTracksCopy" v-bind="dragOptions" handle=".drag-handle" draggable=".item" tag="div" @start="drag = true" @end="drag = false" @update="draggableUpdate" :disabled="isIos">
-            <transition-group type="transition" :name="!drag ? 'dragtrack' : null">
-              <template v-for="track in audioTracksCopy">
-                <div :key="track.localFileId" class="flex items-center my-1 item">
-                  <div v-if="!isIos" class="w-8 h-12 flex items-center justify-center" style="min-width: 32px">
-                    <span class="material-symbols drag-handle text-lg text-fg-muted">menu</span>
-                  </div>
-                  <div class="w-8 h-12 flex items-center justify-center" style="min-width: 32px">
-                    <p class="font-mono font-bold text-xl">{{ track.index }}</p>
-                  </div>
-                  <div class="flex-grow px-2">
-                    <p class="text-xs">{{ track.title }}</p>
-                  </div>
-                  <div class="w-20 text-center text-fg-muted" style="min-width: 80px">
-                    <p class="text-xs">{{ track.mimeType }}</p>
-                    <p class="text-sm">{{ $elapsedPretty(track.duration) }}</p>
-                  </div>
-                  <div v-if="!isIos" class="w-12 h-12 flex items-center justify-center" style="min-width: 48px">
-                    <span class="material-symbols text-2xl" @click="showTrackDialog(track)">more_vert</span>
-                  </div>
-                </div>
-              </template>
-            </transition-group>
-          </draggable>
-        </div>
-
-        <div v-if="isPodcast" class="w-full py-2">
-          <div class="flex justify-between items-center mb-2">
-            <p class="text-base">Episodes ({{ episodes.length }})</p>
-            <p class="text-xs text-fg-muted px-2">{{ $strings.LabelTotalSize }}: {{ $bytesPretty(totalEpisodesSize) }}</p>
-          </div>
-          <template v-for="episode in episodes">
-            <div :key="episode.id" class="flex items-center my-1">
-              <div class="w-10 h-12 flex items-center justify-center" style="min-width: 48px">
-                <p class="font-mono font-bold text-xl">{{ episode.index }}</p>
-              </div>
-              <div class="flex-grow px-2">
-                <p class="text-xs">{{ episode.title }}</p>
-              </div>
-              <div class="w-20 text-center text-fg-muted" style="min-width: 80px">
-                <p class="text-xs">{{ episode.audioTrack.mimeType }}</p>
-                <p class="text-sm">{{ $elapsedPretty(episode.audioTrack.duration) }}</p>
-              </div>
-              <div class="w-12 h-12 flex items-center justify-center" style="min-width: 48px">
-                <span class="material-symbols text-2xl" @click="showTrackDialog(episode)">more_vert</span>
-              </div>
+      <template v-if="!isPodcast && audioTracksCopy.length">
+        <div class="flex items-baseline justify-between gap-3 px-3 pt-5 pb-2"><h2 class="ns-section-title">{{ $strings.HeaderAudioTracks }}</h2><p class="text-on-surface-variant">{{ $bytesPretty(totalAudioSize) }}</p></div>
+        <draggable v-model="audioTracksCopy" v-bind="dragOptions" handle=".drag-handle" draggable=".item" tag="div" :disabled="isIos" @start="drag = true" @end="drag = false" @update="draggableUpdate">
+          <transition-group tag="div" class="ns-group" type="transition" :name="!drag ? 'dragtrack' : null">
+            <div v-for="track in audioTracksCopy" :key="track.localFileId" class="ns-row item">
+              <span v-if="!isIos" class="drag-handle touch-none w-12 h-12 -ml-3 flex-none grid place-items-center"><ui-icon name="menu" :size="24" /></span>
+              <span class="flex-1 min-w-0"><span class="block break-words font-semibold">{{ `${track.index}. ${track.title}` }}</span><span class="block text-sm text-on-surface-variant">{{ $elapsedPretty(track.duration) }} · {{ track.mimeType }}</span></span><ui-icon-btn v-if="!isIos" icon="more_vert" borderless class="-mr-3" :aria-label="$strings.ButtonMoreOptions" @click="showTrackDialog(track)" />
             </div>
-          </template>
-        </div>
-
-        <div v-if="localFileForEbook" class="w-full py-2">
-          <p class="text-base mb-2">EBook File</p>
-
-          <div class="flex items-center my-1">
-            <div class="w-10 h-12 flex items-center justify-center" style="min-width: 40px">
-              <p class="font-mono font-bold text-sm">{{ ebookFile.ebookFormat }}</p>
-            </div>
-            <div class="flex-grow px-2">
-              <p class="text-xs">{{ localFileForEbook.filename }}</p>
-            </div>
-            <div class="w-24 text-center text-fg-muted" style="min-width: 96px">
-              <p class="text-xs">{{ localFileForEbook.mimeType }}</p>
-              <p class="text-sm">{{ $bytesPretty(localFileForEbook.size) }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="otherFiles.length">
-          <div class="flex justify-between items-center py-2">
-            <p class="text-lg">Other Files</p>
-            <p class="text-xs text-fg-muted px-2">{{ $strings.LabelTotalSize }}: {{ $bytesPretty(totalOtherFilesSize) }}</p>
-          </div>
-          <template v-for="file in otherFiles">
-            <div :key="file.id" class="flex items-center my-1">
-              <div class="w-12 h-12 flex items-center justify-center">
-                <img v-if="(file.mimeType || '').startsWith('image')" :src="getCapImageSrc(file.contentUrl)" class="w-full h-full object-contain" />
-                <span v-else class="material-symbols">music_note</span>
-              </div>
-              <div class="flex-grow px-2">
-                <p class="text-sm">{{ file.filename }}</p>
-              </div>
-              <div class="w-24 text-center text-fg-muted" style="min-width: 96px">
-                <p class="text-xs">{{ file.mimeType }}</p>
-                <p class="text-sm">{{ $bytesPretty(file.size) }}</p>
-              </div>
-            </div>
-          </template>
-        </div>
-
-        <div class="mt-4 text-sm text-fg-muted">{{ $strings.LabelTotalSize }}: {{ $bytesPretty(totalLibraryItemSize) }}</div>
-      </div>
+          </transition-group>
+        </draggable>
+      </template>
+      <template v-if="isPodcast">
+        <div class="flex items-baseline justify-between gap-3 px-3 pt-5 pb-2"><h2 class="ns-section-title">{{ $strings.HeaderEpisodes }}</h2><p class="text-on-surface-variant">{{ $bytesPretty(totalEpisodesSize) }}</p></div>
+        <div class="ns-group"><div v-for="episode in episodes" :key="episode.id" class="ns-row"><span class="flex-1 min-w-0"><span class="block break-words font-semibold">{{ episode.title }}</span><span class="block text-sm text-on-surface-variant">{{ $elapsedPretty(episode.audioTrack.duration) }} · {{ episode.audioTrack.mimeType }}</span></span><ui-icon-btn v-if="!isIos" icon="more_vert" borderless class="-mr-3" :aria-label="$strings.ButtonMoreOptions" @click="showTrackDialog(episode)" /></div></div>
+      </template>
+      <template v-if="localFileForEbook">
+        <div class="flex items-baseline justify-between gap-3 px-3 pt-5 pb-2"><h2 class="ns-section-title">{{ $strings.HeaderEbookFiles }}</h2><p class="text-on-surface-variant">{{ $bytesPretty(localFileForEbook.size) }}</p></div>
+        <div class="ns-group"><div class="ns-row"><span class="flex-1 min-w-0"><span class="block break-words font-semibold">{{ localFileForEbook.filename }}</span><span class="block text-sm text-on-surface-variant">{{ ebookFile.ebookFormat }}</span></span></div></div>
+      </template>
+      <template v-if="otherFiles.length">
+        <div class="flex items-baseline justify-between gap-3 px-3 pt-5 pb-2"><h2 class="ns-section-title">{{ $strings.HeaderOtherFiles }}</h2><p class="text-on-surface-variant">{{ $bytesPretty(totalOtherFilesSize) }}</p></div>
+        <div class="ns-group"><div v-for="file in otherFiles" :key="file.id" class="ns-row">
+          <img v-if="(file.mimeType || '').startsWith('image')" :src="getCapImageSrc(file.contentUrl)" alt="" class="w-12 h-12 rounded-xl object-cover flex-none" /><ui-icon v-else name="music_note" />
+          <span class="flex-1 min-w-0"><span class="block break-words font-semibold">{{ file.filename }}</span><span class="block text-sm text-on-surface-variant">{{ $bytesPretty(file.size) }} · {{ file.mimeType }}</span></span>
+        </div></div>
+      </template>
     </div>
-    <div v-else class="px-2 w-full h-full">
-      <p class="text-lg text-center px-8">{{ failed ? 'Failed to get local library item ' + localLibraryItemId : 'Loading..' }}</p>
-    </div>
-
-    <div v-if="orderChanged" class="fixed left-0 w-full py-4 px-4 bg-bg box-shadow-book flex items-center" :style="{ bottom: isPlayerOpen ? '120px' : '0px' }">
-      <div class="flex-grow" />
-      <ui-btn small color="success" @click="saveTrackOrder">{{ $strings.ButtonSaveOrder }}</ui-btn>
-    </div>
-
-    <modals-dialog v-model="showDialog" :items="dialogItems" @action="dialogAction" />
+    <p v-else class="px-6 py-8 text-lg">{{ failed ? $strings.MessageLocalItemNotFound : $strings.MessageLoading }}</p>
+    <div v-if="orderChanged" class="flex-none p-3"><ui-btn color="filled" class="w-full" @click="saveTrackOrder">{{ $strings.ButtonSaveOrder }}</ui-btn></div>
+    <modals-dialog v-model="showDialog" :title="mediaMetadata.title" :items="dialogItems" @action="dialogAction" />
   </div>
 </template>
 

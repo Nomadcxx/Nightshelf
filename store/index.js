@@ -7,6 +7,11 @@ export const state = () => ({
   currentPlaybackSession: null,
   playerIsPlaying: false,
   playerIsFullscreen: false,
+  homeShowsPlayer: false,
+  // Where the open session has got to, in seconds. Updated about once a second while playing.
+  playbackTime: 0,
+  // Null, or { remaining: seconds, isChapterTime }
+  sleepTimer: null,
   playerIsStartingPlayback: false, // When pressing play before native play response
   playerStartingPlaybackMediaId: null,
   attemptingConnection: false,
@@ -21,7 +26,6 @@ export const state = () => ({
   showReader: false,
   ereaderKeepProgress: false,
   ereaderFileId: null,
-  showSideDrawer: false,
   isNetworkListenerInit: false,
   serverSettings: null,
   lastBookshelfScrollData: {},
@@ -127,14 +131,23 @@ export const mutations = {
   setDeviceData(state, deviceData) {
     state.deviceData = deviceData
   },
-  setLastBookshelfScrollData(state, { scrollTop, path, name }) {
-    state.lastBookshelfScrollData[name] = { scrollTop, path }
+  setLastBookshelfScrollData(state, { name, ...position }) {
+    state.lastBookshelfScrollData[name] = position
   },
   setLastItemScrollData(state, data) {
     state.lastItemScrollData = data
   },
   setPlaybackSession(state, playbackSession) {
     state.currentPlaybackSession = playbackSession
+  },
+  setHomeShowsPlayer(state, val) {
+    state.homeShowsPlayer = val
+  },
+  setPlaybackTime(state, time) {
+    state.playbackTime = time
+  },
+  setSleepTimer(state, timer) {
+    state.sleepTimer = timer
   },
   setAttemptingConnection(state, val) {
     state.attemptingConnection = val
@@ -193,9 +206,6 @@ export const mutations = {
   },
   setShowReader(state, val) {
     state.showReader = val
-  },
-  setShowSideDrawer(state, val) {
-    state.showSideDrawer = val
   },
   setServerSettings(state, val) {
     state.serverSettings = val

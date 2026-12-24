@@ -1,76 +1,26 @@
 <template>
-  <div class="w-full py-4 overflow-hidden relative border-b border-fg border-opacity-10" @click.stop="goToEpisodePage">
-    <div v-if="episode" class="w-full px-1">
-      <!-- Help debug for testing -->
-      <!-- <template>
-        <p class="text-xs mb-1">{{ isLocal ? 'LOCAL' : 'NOT LOCAL' }}</p>
-        <p class="text-xs mb-4">Lid:{{ libraryItemId }}<br />Eid:{{ episode.id }}<br />LLid:{{ localLibraryItemId }}<br />LEid:{{ localEpisodeId }}</p>
-        <p v-if="itemProgress">Server Media Progress {{ Math.round(itemProgress.progress * 100) }}</p>
-        <p v-else>No Server Media Progress</p>
-        <p v-if="localMediaProgress">Local Media Progress {{ Math.round(localMediaProgress.progress * 100) }}</p>
-        <p v-else>No Local Media Progress</p>
-      </template>-->
-
-      <p v-if="publishedAt" class="text-xs text-fg-muted mb-1">{{ $getString('LabelPublishedDate', [$formatDate(publishedAt, 'MMM do, yyyy')]) }}</p>
-
-      <p class="text-sm font-semibold">{{ title }}</p>
-
-      <p class="text-sm text-fg episode-subtitle mt-1.5 mb-0.5" v-html="subtitle" />
-
-      <p v-if="sortKey === 'audioFile.metadata.filename'" class="text-xs text-fg-muted truncate mt-2 mb-0.5">
-        <span class="font-semibold">{{ $getString('LabelFilename') }}</span
-        >: <span class="font-light">{{ episode.audioFile.metadata.filename }}</span>
-      </p>
-
-      <div v-if="episodeNumber || season || episodeType" class="flex py-2 items-center -mx-0.5">
-        <div v-if="episodeNumber" class="px-2 pt-px pb-0.5 mx-0.5 bg-primary bg-opacity-50 rounded-full text-xs font-light text-fg">Episode #{{ episodeNumber }}</div>
-        <div v-if="season" class="px-2 pt-px pb-0.5 mx-0.5 bg-primary bg-opacity-50 rounded-full text-xs font-light text-fg">Season #{{ season }}</div>
-        <div v-if="episodeType" class="px-2 pt-px pb-0.5 mx-0.5 bg-primary bg-opacity-50 rounded-full text-xs font-light text-fg capitalize">{{ episodeType }}</div>
-      </div>
-
-      <div class="flex items-center pt-2">
-        <!-- Play/Pause Button -->
-        <div class="h-10 px-4 border border-border rounded-full flex items-center justify-center cursor-pointer" :class="userIsFinished ? 'text-fg text-opacity-40' : ''" @click.stop="playClick">
-          <span v-if="!playerIsStartingForThisMedia" class="material-symbols text-2xl fill leading-none" :class="streamIsPlaying ? '' : 'text-success'">
-            {{ streamIsPlaying ? 'pause' : 'play_arrow' }}
-          </span>
-          <svg v-else class="animate-spin" style="width: 28px; height: 28px" viewBox="0 0 24 24">
-            <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
-          </svg>
-          <p class="pl-2 pr-1 text-sm font-semibold">{{ timeRemaining }}</p>
-        </div>
-
-        <!-- Read Status Button -->
-        <ui-read-icon-btn :disabled="isProcessingReadUpdate" :is-read="userIsFinished" borderless class="mx-1" @click="toggleFinished" />
-
-        <!-- Add to Playlist Button -->
-        <button v-if="!isLocal" class="mx-1.5" @click.stop="addToPlaylist">
-          <span class="material-symbols text-2xl leading-none">playlist_add</span>
-        </button>
-
-        <!-- Download Section -->
-        <div v-if="userCanDownload" class="flex items-center">
-          <span v-if="isLocal" class="material-symbols px-2 text-success text-2xl leading-none">audio_file</span>
-          <span v-else-if="!localEpisode" class="material-symbols mx-1.5 text-2xl leading-none" :class="downloadItem || startingDownload ? 'animate-bounce text-warning text-opacity-75' : ''" @click.stop="downloadClick">
-            {{ downloadItem || startingDownload ? 'downloading' : 'download' }}
-          </span>
-          <span v-else class="material-symbols px-2 text-success text-2xl leading-none">download_done</span>
-        </div>
-
-        <!-- Spacer to push elements left -->
-        <div class="flex-grow" />
-      </div>
+  <article v-if="episode" class="relative rounded-3xl bg-surface-container p-4" @click="goToEpisodePage">
+    <p v-if="publishedAt" class="text-sm text-on-surface-variant">{{ $formatDate(publishedAt, 'MMM do, yyyy') }}</p>
+    <h3 class="font-bold text-lg leading-snug">{{ title }}</h3>
+    <p class="mt-1 text-on-surface-variant line-clamp-2">{{ subtitle }}</p>
+    <p v-if="sortKey === 'audioFile.metadata.filename'" class="mt-1 text-sm text-on-surface-variant break-all">{{ episode.audioFile.metadata.filename }}</p>
+    <p v-if="episodeNumber || season || episodeType" class="mt-1 text-sm text-on-surface-variant">{{ [season && `${$strings.LabelSeason} ${season}`, episodeNumber && `${$strings.LabelEpisode} ${episodeNumber}`, episodeType].filter(Boolean).join(' · ') }}</p>
+    <div class="flex items-center gap-1 mt-3">
+      <ui-btn :color="streamIsPlaying ? 'filled' : ''" class="!px-4 mr-auto" :loading="playerIsStartingForThisMedia" :aria-label="`${streamIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay}: ${title}`" @click.stop="playClick">
+        <ui-icon :name="streamIsPlaying ? 'pause' : 'play_arrow'" fill :size="26" />
+        <ui-wave v-if="!userIsFinished && itemProgressPercent > 0" :progress="itemProgressPercent" :width="56" />{{ timeRemaining }}
+      </ui-btn>
+      <ui-read-icon-btn :disabled="isProcessingReadUpdate" :is-read="userIsFinished" borderless @click="toggleFinished" />
+      <ui-icon-btn v-if="!isLocal" icon="playlist_add" borderless :aria-label="$strings.LabelAddToPlaylist" @click="addToPlaylist" />
+      <ui-icon-btn v-if="userCanDownload && !isLocal && !localEpisode" :icon="downloadItem || startingDownload ? 'downloading' : 'download'" borderless :disabled="!!downloadItem || startingDownload" :aria-label="$strings.LabelDownload" @click="downloadClick" />
+      <ui-icon v-else-if="isLocal || localEpisode" name="download_done" :size="24" class="mx-3 text-primary" />
     </div>
-
-    <div v-if="processing" class="absolute top-0 left-0 w-full h-full bg-black bg-opacity-30 flex items-center justify-center">
-      <widgets-loading-spinner size="la-lg" />
-    </div>
-
-    <div v-if="!userIsFinished" class="absolute bottom-0 left-0 h-0.5 bg-warning" :style="{ width: itemProgressPercent * 100 + '%' }" />
-  </div>
+    <div v-if="processing" class="absolute inset-0 rounded-3xl bg-black/50 flex items-center justify-center"><widgets-loading-spinner /></div>
+  </article>
 </template>
 
 <script>
+import { htmlToText } from '@/utils/sanitizeHtml'
 import { AbsFileSystem, AbsDownloader } from '@/plugins/capacitor'
 import cellularPermissionHelpers from '@/mixins/cellularPermissionHelpers'
 
@@ -114,7 +64,7 @@ export default {
       return this.episode.title || ''
     },
     subtitle() {
-      return this.episode.subtitle || this.episode.description || ''
+      return htmlToText(this.episode.subtitle || this.episode.description)
     },
     episodeNumber() {
       return this.episode.episode

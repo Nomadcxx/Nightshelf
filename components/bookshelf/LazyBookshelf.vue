@@ -1,11 +1,6 @@
 <template>
-  <div id="bookshelf" class="w-full max-w-full h-full bg-secondary" :class="{ 'is-view-changing': isViewChanging }" :style="{ '--view-fade-ms': viewFadeMs + 'ms' }">
-    <template v-for="shelf in totalShelves">
-      <div :key="shelf" class="w-full px-2 relative" :class="showBookshelfListView || altViewEnabled ? '' : 'bookshelfRow'" :id="`shelf-${shelf - 1}`" :style="{ height: shelfHeight + 'px' }">
-        <div v-if="!showBookshelfListView && !altViewEnabled" class="w-full absolute bottom-0 left-0 z-30 bookshelfDivider" style="min-height: 16px" :class="`h-${shelfDividerHeightIndex}`" />
-        <div v-else-if="showBookshelfListView" class="flex border-t border-fg border-opacity-10" />
-      </div>
-    </template>
+  <div id="bookshelf" class="w-full max-w-full" :class="{ 'is-view-changing': isViewChanging }" :style="{ '--view-fade-ms': viewFadeMs + 'ms' }">
+    <div v-for="shelf in totalShelves" :id="`shelf-${shelf - 1}`" :key="shelf" class="w-full relative" :style="{ height: shelfHeight + 'px' }" />
 
     <!-- Loading, offline, error, empty and no-matches are five different
          situations. Previously a failed fetch left this blank forever, because
@@ -22,6 +17,7 @@
 <script>
 import bookshelfCardsHelpers from '@/mixins/bookshelfCardsHelpers'
 import { resolveViewState } from '@/utils/appStates'
+import { removeShelfEntity, shelfColumns } from '@/utils/shelfEntities'
 import { shouldAnimateViewChange, viewTransitionDuration } from '@/utils/viewTransition'
 
 export default {
@@ -51,7 +47,10 @@ export default {
       entityIndexesMounted: [],
       pagesLoaded: {},
       isFirstInit: false,
-      pendingReset: false,
+      // Bumped by every reset. A response that belongs to an older one is dropped
+      // instead of being written into the new list.
+      generation: 0,
+      retryTimer: null,
       localLibraryItems: [],
       fetchError: null,
       isViewChanging: false,
@@ -99,6 +98,7 @@ export default {
       if (this.viewState !== 'empty') return null
       if (this.page === 'collections') return 'MessageNoCollections'
       if (this.page === 'series') return 'MessageNoSeries'
+      if (this.page === 'playlists') return 'MessageNoUserPlaylists'
       return 'MessageBookshelfEmpty'
     },
     user() {
@@ -106,10 +106,6 @@ export default {
     },
     isBookEntity() {
       return this.entityName === 'books' || this.entityName === 'series-books'
-    },
-    shelfDividerHeightIndex() {
-      if (this.isBookEntity) return 4
-      return 6
     },
     bookshelfListView() {
       return this.$store.state.globals.bookshelfListView
@@ -149,44 +145,17 @@ export default {
     bookCoverAspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
     },
-    /**
-     * How many covers to fit across. Derived from a target column count rather
-     * than from a cover size, because the grid's job is density: the previous
-     * code solved for "about 100px" and landed on two columns per phone screen.
-     */
-    targetColumns() {
-      const w = typeof window !== 'undefined' ? window.innerWidth : 412
-      if (w < 340) return 2
-      if (w < 600) return 3
-      if (w < 900) return 5
-      return 7
-    },
-    bookWidth() {
-      const available = (typeof window !== 'undefined' ? window.innerWidth : 412) - this.shelfEdge * 2
-      const cols = this.targetColumns
-      // Solve for the widest cover that still leaves a full gap between columns.
-      let coverSize = Math.floor((available - this.shelfGap * (cols - 1)) / cols)
-
-      // Series and collection cards are double-width, so they get half the count.
-      if (!this.isBookEntity && this.entityName !== 'playlists') {
-        coverSize = Math.floor((available - this.shelfGap) / 2)
-      }
-
-      if (this.isCoverSquareAspectRatio || this.entityName === 'playlists') return coverSize
-      return coverSize
-    },
-    bookHeight() {
-      if (this.isCoverSquareAspectRatio || this.entityName === 'playlists') return this.bookWidth
-      return this.bookWidth * 1.6
+    columns() {
+      return shelfColumns(this.bookshelfWidth, { edge: this.shelfEdge, gap: this.shelfGap, wide: !this.isBookEntity })
     },
     entityWidth() {
-      if (this.showBookshelfListView) return this.bookshelfWidth - 16
-      if (this.isBookEntity || this.entityName === 'playlists') return this.bookWidth
-      return this.bookWidth * 2
+      if (this.showBookshelfListView) return this.bookshelfWidth - this.shelfEdge * 2
+      return this.columns.width
     },
     entityHeight() {
       if (this.showBookshelfListView) return 88
-      return this.bookHeight
+      if (this.isBookEntity && !this.isCoverSquareAspectRatio) return this.entityWidth * 1.6
+      return this.entityWidth
     },
     currentLibraryId() {
       return this.$store.state.libraries.currentLibraryId
@@ -195,12 +164,10 @@ export default {
       return this.$store.getters['libraries/getCurrentLibraryMediaType']
     },
     shelfHeight() {
-      if (this.showBookshelfListView) return this.entityHeight + 16
-      if (this.altViewEnabled) {
-        var extraTitleSpace = this.isBookEntity ? 80 : 40
-        return this.entityHeight + extraTitleSpace * this.sizeMultiplier
-      }
-      return this.entityHeight + 40
+      if (this.showBookshelfListView) return this.entityHeight + 8
+      // Room below the cover for a two-line title, then the author, then what it is sorted by.
+      const sortLine = ['mtimeMs', 'birthtimeMs', 'addedAt', 'media.duration', 'size', 'media.numTracks'].includes(this.orderBy) && this.page === 'books'
+      return this.entityHeight + (this.isBookEntity ? 84 : 66) + (sortLine ? 18 : 0)
     },
     shelfEdge() {
       if (typeof window === 'undefined') return 14
@@ -221,16 +188,6 @@ export default {
       // Includes the inter-card gutter
       return this.entityWidth + this.shelfGap
     },
-    altViewEnabled() {
-      // Grid is the hunting mode — titles are what make 1,900 covers navigable,
-      // so they are on regardless of the global alt-view preference.
-      if (this.viewMode === 'grid') return true
-      return this.$store.getters['getAltViewEnabled']
-    },
-    sizeMultiplier() {
-      const baseSize = this.isCoverSquareAspectRatio ? 192 : 120
-      return this.entityWidth / baseSize
-    }
   },
   methods: {
     clearFilter() {
@@ -241,6 +198,7 @@ export default {
     async fetchEntities(page) {
       const startIndex = page * this.booksPerFetch
 
+      const generation = this.generation
       this.isFetchingEntities = true
 
       if (!this.initialized) {
@@ -253,20 +211,23 @@ export default {
 
       const payload = await this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/${entityPath}${fullQueryString}`).catch((error) => {
         console.error('failed to fetch books', error)
-        // Recorded rather than swallowed: without this the shelf stays
-        // uninitialised and shows a blank page with no explanation.
-        this.fetchError = error || new Error('Failed to load library')
         return null
       })
 
+      // The filter, sort or library changed while this was in flight.
+      if (generation !== this.generation || this._isDestroyed) return
+
       this.isFetchingEntities = false
-      if (this.pendingReset) {
-        this.pendingReset = false
-        this.resetEntities()
+      if (!payload?.results) {
+        // Recorded rather than swallowed: without this the shelf stays
+        // uninitialised and shows a blank page with no explanation.
+        this.fetchError = new Error('Failed to load library')
+        // Forget the page so it is asked for again, on the next scroll or here.
+        this.$delete(this.pagesLoaded, page)
+        if (this.initialized) this.scheduleRetry()
         return
       }
-      if (payload && payload.results) {
-        console.log('Received payload', payload)
+      if (payload.results) {
         this.fetchError = null
         if (!this.initialized) {
           this.initialized = true
@@ -300,6 +261,10 @@ export default {
       this.pagesLoaded[page] = true
       await this.fetchEntities(page)
     },
+    scheduleRetry() {
+      clearTimeout(this.retryTimer)
+      this.retryTimer = setTimeout(() => this.handleScroll(this.currScrollTop || 0), 5000)
+    },
     mountEntites(fromIndex, toIndex) {
       for (let i = fromIndex; i < toIndex; i++) {
         if (!this.entityIndexesMounted.includes(i)) {
@@ -309,6 +274,7 @@ export default {
     },
     handleScroll(scrollTop) {
       this.currScrollTop = scrollTop
+      if (!this.initialized || !this.totalShelves) return
       var firstShelfIndex = Math.floor(scrollTop / this.shelfHeight)
       var lastShelfIndex = Math.ceil((scrollTop + this.bookshelfHeight) / this.shelfHeight)
       lastShelfIndex = Math.min(this.totalShelves - 1, lastShelfIndex)
@@ -318,33 +284,28 @@ export default {
       lastBookIndex = Math.min(this.totalEntities, lastBookIndex)
 
       var firstBookPage = Math.floor(firstBookIndex / this.booksPerFetch)
-      var lastBookPage = Math.floor(lastBookIndex / this.booksPerFetch)
+      var lastBookPage = Math.floor((lastBookIndex - 1) / this.booksPerFetch)
       if (!this.pagesLoaded[firstBookPage]) {
-        console.log('Must load next batch', firstBookPage, 'book index', firstBookIndex)
         this.loadPage(firstBookPage)
       }
       if (!this.pagesLoaded[lastBookPage]) {
-        console.log('Must load last next batch', lastBookPage, 'book index', lastBookIndex)
         this.loadPage(lastBookPage)
       }
 
-      // Remove entities out of view
+      // Destroy cards out of view. Removing only the element keeps the component,
+      // its listeners and its store subscriptions alive for the whole session.
       this.entityIndexesMounted = this.entityIndexesMounted.filter((_index) => {
-        if (_index < firstBookIndex || _index >= lastBookIndex) {
-          var el = document.getElementById(`book-card-${_index}`)
-          if (el) el.remove()
-          return false
-        }
-        return true
+        if (_index >= firstBookIndex && _index < lastBookIndex) return true
+        this.entityComponentRefs[_index]?.destroy()
+        delete this.entityComponentRefs[_index]
+        return false
       })
       this.mountEntites(firstBookIndex, lastBookIndex)
     },
     destroyEntityComponents() {
-      for (const key in this.entityComponentRefs) {
-        if (this.entityComponentRefs[key] && this.entityComponentRefs[key].destroy) {
-          this.entityComponentRefs[key].destroy()
-        }
-      }
+      Object.values(this.entityComponentRefs).forEach((card) => card.destroy())
+      this.entityComponentRefs = {}
+      this.entityIndexesMounted = []
     },
     setDownloads() {
       if (this.entityName === 'books') {
@@ -376,13 +337,10 @@ export default {
       this.resetEntities()
     },
     async resetEntities() {
-      if (this.isFetchingEntities) {
-        this.pendingReset = true
-        return
-      }
+      const generation = ++this.generation
+      clearTimeout(this.retryTimer)
+      this.isFetchingEntities = false
       this.destroyEntityComponents()
-      this.entityIndexesMounted = []
-      this.entityComponentRefs = {}
       this.pagesLoaded = {}
       this.entities = []
       this.totalShelves = 0
@@ -394,23 +352,18 @@ export default {
       this.initSizeData()
       if (this.user) {
         await this.loadPage(0)
-        var lastBookIndex = Math.min(this.totalEntities, this.shelvesPerPage * this.entitiesPerShelf)
-        this.mountEntites(0, lastBookIndex)
-      } else {
-        // Local only
+        if (generation !== this.generation || this._isDestroyed) return
+        // The shelf rows are rendered from totalShelves, so wait for them.
+        await this.$nextTick()
+        this.handleScroll(window['bookshelf-wrapper']?.scrollTop || 0)
       }
     },
-    remountEntities() {
-      // Remount when an entity is removed
-      for (const key in this.entityComponentRefs) {
-        if (this.entityComponentRefs[key]) {
-          this.entityComponentRefs[key].destroy()
-        }
-      }
-      this.entityComponentRefs = {}
-      this.entityIndexesMounted.forEach((i) => {
-        this.cardsHelpers.mountEntityCard(i)
-      })
+    /** Redraw the cards in view after an item has left the list. */
+    async rebuildInView() {
+      this.destroyEntityComponents()
+      this.totalShelves = Math.ceil(this.totalEntities / this.entitiesPerShelf)
+      await this.$nextTick()
+      this.handleScroll(this.currScrollTop || 0)
     },
     initSizeData() {
       var bookshelf = document.getElementById('bookshelf')
@@ -418,14 +371,13 @@ export default {
         console.error('Failed to init size data')
         return
       }
-      var entitiesPerShelfBefore = this.entitiesPerShelf
-
-      var { clientHeight, clientWidth } = bookshelf
-      this.bookshelfHeight = clientHeight
+      const { clientWidth } = bookshelf
+      // The scroller, not the shelf: the shelf is as tall as the whole library.
+      this.bookshelfHeight = document.getElementById('bookshelf-wrapper')?.clientHeight || bookshelf.clientHeight
       this.bookshelfWidth = clientWidth
-      this.entitiesPerShelf = Math.max(1, this.showBookshelfListView ? 1 : Math.floor((this.bookshelfWidth - 16) / this.totalEntityCardWidth))
+      this.entitiesPerShelf = this.showBookshelfListView ? 1 : this.columns.columns
       this.shelvesPerPage = Math.ceil(this.bookshelfHeight / this.shelfHeight) + 2
-      this.bookshelfMarginLeft = (this.bookshelfWidth - this.entitiesPerShelf * this.totalEntityCardWidth) / 2
+      this.bookshelfMarginLeft = this.shelfEdge
 
       const entitiesPerPage = this.shelvesPerPage * this.entitiesPerShelf
       this.booksPerFetch = Math.ceil(entitiesPerPage / 20) * 20 // Round up to the nearest 20
@@ -433,7 +385,6 @@ export default {
       if (this.totalEntities) {
         this.totalShelves = Math.ceil(this.totalEntities / this.entitiesPerShelf)
       }
-      return entitiesPerShelfBefore < this.entitiesPerShelf // Books per shelf has changed
     },
     async init() {
       if (this.isFirstInit) return
@@ -448,10 +399,7 @@ export default {
       console.log('Local library items loaded for lazy bookshelf', this.localLibraryItems.length)
 
       this.isFirstInit = true
-      this.initSizeData()
-      await this.loadPage(0)
-      var lastBookIndex = Math.min(this.totalEntities, this.shelvesPerPage * this.entitiesPerShelf)
-      this.mountEntites(0, lastBookIndex)
+      await this.resetEntities()
 
       // Set last scroll position for this bookshelf page
       if (this.$store.state.lastBookshelfScrollData[this.page] && window['bookshelf-wrapper']) {
@@ -537,12 +485,10 @@ export default {
       }
     },
     libraryItemAdded(libraryItem) {
-      console.log('libraryItem added', libraryItem)
       // TODO: Check if item would be on this shelf
       this.resetEntities()
     },
     libraryItemUpdated(libraryItem) {
-      console.log('Item updated', libraryItem)
       if (this.entityName === 'books' || this.entityName === 'series-books') {
         var indexOf = this.entities.findIndex((ent) => ent && ent.id === libraryItem.id)
         if (indexOf >= 0) {
@@ -562,17 +508,18 @@ export default {
     },
     libraryItemRemoved(libraryItem) {
       if (this.entityName === 'books' || this.entityName === 'series-books') {
-        var indexOf = this.entities.findIndex((ent) => ent && ent.id === libraryItem.id)
-        if (indexOf >= 0) {
-          this.entities = this.entities.filter((ent) => ent.id !== libraryItem.id)
-          this.totalEntities = this.entities.length
-          this.$eventBus.$emit('bookshelf-total-entities', this.totalEntities)
-          this.executeRebuild()
-        }
+        const result = removeShelfEntity(this.entities, libraryItem.id, this.pagesLoaded, this.booksPerFetch)
+        // An item that has not been loaded still shortens the list by one, and
+        // there is no telling where, so start over from the server.
+        if (!result) return this.resetEntities()
+        this.entities = result.entities
+        this.pagesLoaded = result.pagesLoaded
+        this.totalEntities = this.entities.length
+        this.$eventBus.$emit('bookshelf-total-entities', this.totalEntities)
+        this.rebuildInView()
       }
     },
     libraryItemsAdded(libraryItems) {
-      console.log('items added', libraryItems)
       // TODO: Check if item would be on this shelf
       this.resetEntities()
     },
@@ -646,6 +593,8 @@ export default {
     // A pending view change would otherwise rebuild entities into a component
     // that no longer exists.
     clearTimeout(this.viewChangeTimer)
+    clearTimeout(this.retryTimer)
+    this.destroyEntityComponents()
 
     // Set bookshelf scroll position for specific bookshelf page and query
     if (window['bookshelf-wrapper']) {

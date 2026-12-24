@@ -1,146 +1,52 @@
 <template>
   <div
     ref="card"
-    tabindex="0"
     :id="`book-card-${index}`"
-    :style="{ minWidth: width + 'px', maxWidth: width + 'px', height: height + 'px' }"
-    class="ns-cover-surface z-10 bg-primary cursor-pointer overflow-visible"
-    :class="[isAltViewEnabled ? 'rail-item' : '', isPressed ? 'is-pressed' : '', isPressPending || isPressed ? 'is-active' : '']"
+    role="button"
+    tabindex="0"
+    :aria-label="shelfCardLabel"
+    :style="{ width: width + 'px', minWidth: width + 'px', height: height + 'px' }"
+    class="ns-card ns-cover-surface"
+    :class="{ 'is-pressed': isPressed, 'is-active': isPressPending || isPressed }"
     @click="clickCard"
     @pointerdown="onPressPointerDown"
     @pointermove="onPressPointerMove"
     @pointerup="onPressPointerUp"
     @pointercancel="onPressPointerCancel"
     @lostpointercapture="onPressLostCapture"
-    role="button"
-    :aria-label="shelfCardLabel"
     @contextmenu="onPressContextMenu"
     @keydown="onPressKeydown"
-  >    <!-- When cover image does not fill -->
-    <div v-show="showCoverBg" class="absolute top-0 left-0 w-full h-full overflow-hidden rounded-xl bg-primary">
-      <div class="absolute cover-bg" ref="coverBg" />
+  >
+    <div class="ns-card__art">
+      <img ref="cover" :src="bookCoverSrc" alt="" decoding="async" class="ns-image-fade" :class="{ 'is-decoded': imageReady }" @load="imageReady = true" />
+      <p v-if="!imageReady" class="ns-card__name">{{ title }}</p>
     </div>
 
-    <!-- Alternative bookshelf title/author/sort -->
-    <div v-if="isAltViewEnabled" class="absolute left-0 z-50 w-full" :style="{ bottom: `-${titleDisplayBottomOffset}rem` }">
-      <div :style="{ fontSize: 0.9 * sizeMultiplier + 'rem' }" class="flex items-center">
-        <p class="truncate" :style="{ fontSize: 0.9 * sizeMultiplier + 'rem' }">
-          {{ displayTitle }}
-        </p>
-        <widgets-explicit-indicator v-if="isExplicit" />
-      </div>
-      <p class="truncate text-fg-muted" :style="{ fontSize: 0.8 * sizeMultiplier + 'rem' }">{{ displayLineTwo || '&nbsp;' }}</p>
-      <p v-if="displaySortLine" class="truncate text-fg-muted" :style="{ fontSize: 0.8 * sizeMultiplier + 'rem' }">{{ displaySortLine }}</p>
+    <div class="ns-card__badges">
+      <span v-if="showError" class="ns-badge is-error"><ui-icon name="error" :size="18" /></span>
+      <span v-if="showHasLocalDownload" class="ns-badge"><ui-icon name="download_done" :size="18" /></span>
+      <span v-if="rssFeed" class="ns-badge"><ui-icon name="rss_feed" :size="18" /></span>
+      <span v-if="badge" class="ns-badge ml-auto" :class="{ 'is-new': numEpisodesIncomplete }">{{ badge }}</span>
+      <span v-if="itemIsFinished && !collapsedSeries" class="ns-badge" :class="{ 'ml-auto': !badge }"><ui-icon name="check" :size="18" /></span>
     </div>
 
-    <div v-if="seriesSequenceList" class="absolute rounded-lg bg-black bg-opacity-90 box-shadow-md z-20 text-right" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }" style="background-color: #78350f">
-      <p class="text-fg" :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }">#{{ seriesSequenceList }}</p>
-    </div>
-    <div v-else-if="booksInSeries" class="absolute rounded-lg bg-black bg-opacity-90 box-shadow-md z-20" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }" style="background-color: #cd9d49dd">
-      <p class="text-fg" :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }">{{ booksInSeries }}</p>
-    </div>
+    <button v-if="recentEpisode" type="button" class="absolute inset-0 m-auto w-14 h-14 rounded-full grid place-items-center bg-primary text-on-primary" :aria-label="`${streamIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay}: ${displayTitle}`" @pointerdown.stop @click.stop="playEpisode">
+      <widgets-spinner-icon v-if="playerIsStartingForThisMedia" />
+      <ui-icon v-else :name="streamIsPlaying ? 'pause' : 'play_arrow'" fill :size="32" />
+    </button>
 
-    <!-- No border here: the radius and the ambient shadow separate the cover
-         from the shelf. A stroke on top of them reads as a frame around a frame. -->
-    <div class="w-full h-full absolute top-0 left-0 overflow-hidden z-10" style="border-radius: inherit">
-      <div v-show="libraryItem && !imageReady" class="absolute top-0 left-0 w-full h-full flex items-center justify-center" :style="{ padding: sizeMultiplier * 0.5 + 'rem' }">
-        <p :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }" class="text-fg-muted text-center">{{ title }}</p>
-      </div>
+    <div v-if="userProgressPercent > 0 && !itemIsFinished && !collapsedSeries" class="ns-card__progress"><span :style="{ width: userProgressPercent * 100 + '%' }" /></div>
 
-      <img v-show="libraryItem" ref="cover" :src="bookCoverSrc" class="w-full h-full transition-opacity duration-300" :class="showCoverBg ? 'object-contain' : 'object-fill'" @load="imageLoaded" @error="imageError" :style="{ opacity: imageReady ? 1 : 0 }" />
-
-      <!-- Placeholder Cover Title & Author -->
-      <div v-if="!hasCover" class="absolute top-0 left-0 right-0 bottom-0 w-full h-full flex items-center justify-center" :style="{ padding: placeholderCoverPadding + 'rem' }">
-        <div>
-          <p class="text-center" style="color: rgb(247 223 187)" :style="{ fontSize: titleFontSize + 'rem' }">{{ titleCleaned }}</p>
-        </div>
-      </div>
-      <div v-if="!hasCover" class="absolute left-0 right-0 w-full flex items-center justify-center" :style="{ padding: placeholderCoverPadding + 'rem', bottom: authorBottom + 'rem' }">
-        <p class="text-center" style="color: rgb(247 223 187); opacity: 0.75" :style="{ fontSize: authorFontSize + 'rem' }">{{ authorCleaned }}</p>
-      </div>
-
-      <div v-if="showPlayButton" class="absolute -bottom-16 -right-16 rotate-45 w-32 h-32 p-2 bg-gradient-to-r from-transparent to-black to-40% inline-flex justify-start items-center">
-        <div class="hover:text-fg text-fg hover:scale-110 transform duration-200 pointer-events-auto -rotate-45" @click.stop.prevent="play">
-          <span class="material-symbols fill">{{ streamIsPlaying ? 'pause_circle' : 'play_circle' }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Play/pause button for podcast episode -->
-    <div v-if="recentEpisode" class="absolute z-10 top-0 left-0 bottom-0 right-0 m-auto flex items-center justify-center w-12 h-12 rounded-full" :class="{ 'bg-fg/70': !playerIsStartingForThisMedia }" @click.stop="playEpisode">
-      <span v-if="!playerIsStartingForThisMedia" class="material-symbols fill text-6xl text-bg/80">{{ streamIsPlaying ? 'pause_circle' : 'play_circle' }}</span>
-      <div v-else class="text-fg absolute top-0 left-0 w-full h-full flex items-center justify-center bg-black/80 rounded-full overflow-hidden">
-        <svg class="animate-spin" style="width: 24px; height: 24px" viewBox="0 0 24 24">
-          <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
-        </svg>
-      </div>
-    </div>
-
-    <!-- Progress -->
-    <!-- Terminal rail progress: bracketed synthwave track -->
-    <div
-      v-if="isAltViewEnabled && !collapsedSeries && (!isPodcast || recentEpisode) && showRailProgress"
-      class="absolute bottom-0 left-0 right-0 z-20 rail-progress"
-    >
-      <div class="rail-progress__inner">
-        <span class="rail-progress__bracket" aria-hidden="true">[</span>
-        <div class="rail-progress__track">
-          <div
-            class="rail-progress__fill"
-            :class="{ 'rail-progress__fill--done': itemIsFinished }"
-            :style="{ width: Math.round(userProgressPercent * 100) + '%' }"
-          />
-        </div>
-        <span class="rail-progress__bracket" aria-hidden="true">]</span>
-        <span v-if="userProgressPercent > 0" class="rail-progress__pct">{{ Math.round(userProgressPercent * 100) }}</span>
-      </div>
-    </div>
-    <!-- Legacy progress bar (non-rail views) -->
-    <div v-else-if="!collapsedSeries && (!isPodcast || recentEpisode)" class="absolute bottom-0 left-0 w-full h-1 z-10 overflow-hidden rounded-b bg-track">
-      <div class="h-full box-shadow-progressbar" :class="itemIsFinished ? 'bg-success' : 'bg-accent'" :style="{ width: width * userProgressPercent + 'px' }" />
-    </div>
-
-    <!-- Downloaded icon -->
-    <div v-if="showHasLocalDownload" class="absolute right-0 top-0 z-20" :style="{ top: (isPodcast || (seriesSequence && showSequence) ? 1.75 : 0.375) * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }">
-      <span class="material-symbols text-2xl text-success">download_done</span>
-    </div>
-
-    <!-- Error widget -->
-    <div v-if="showError" :style="{ height: 1.5 * sizeMultiplier + 'rem', width: 2.5 * sizeMultiplier + 'rem' }" class="bg-error rounded-r-full shadow-md flex items-center justify-end border-r border-b border-error absolute bottom-4 left-0 z-10">
-      <!-- Ink, not the danger colour: this glyph sits ON the danger fill. -->
-      <span class="material-symbols text-bg pr-1" :style="{ fontSize: 0.875 * sizeMultiplier + 'rem' }">priority_high</span>
-    </div>
-
-    <!-- rss feed icon -->
-    <div v-if="rssFeed" class="absolute text-success top-0 left-0 z-10" :style="{ padding: 0.375 * sizeMultiplier + 'rem' }">
-      <span class="material-symbols" :style="{ fontSize: sizeMultiplier * 1.5 + 'rem' }">rss_feed</span>
-    </div>
-
-    <!-- Series sequence -->
-    <div v-if="seriesSequence && showSequence && !isSelectionMode" class="absolute rounded-lg bg-black/90 text-fg box-shadow-md z-10" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }">
-      <p :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }">#{{ seriesSequence }}</p>
-    </div>
-
-    <!-- Podcast Episode # -->
-    <div v-if="recentEpisodeNumber !== null && !isSelectionMode" class="absolute rounded-lg bg-black/90 box-shadow-md z-10" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }">
-      <p class="text-fg" :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }">
-        Episode<span v-if="recentEpisodeNumber"> #{{ recentEpisodeNumber }}</span>
-      </p>
-    </div>
-
-    <!-- Podcast Num Episodes -->
-    <div v-else-if="numEpisodes && !numEpisodesIncomplete && !isSelectionMode" class="absolute rounded-full bg-black bg-opacity-90 box-shadow-md z-10 flex items-center justify-center" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', width: 1.25 * sizeMultiplier + 'rem', height: 1.25 * sizeMultiplier + 'rem' }">
-      <p class="text-fg" :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }">{{ numEpisodes }}</p>
-    </div>
-
-    <!-- Podcast Num Episodes Incomplete -->
-    <div v-else-if="numEpisodesIncomplete && !isSelectionMode" class="absolute rounded-full bg-warning box-shadow-md z-10 flex items-center justify-center" :style="{ top: 0.375 * sizeMultiplier + 'rem', right: 0.375 * sizeMultiplier + 'rem', width: 1.25 * sizeMultiplier + 'rem', height: 1.25 * sizeMultiplier + 'rem' }">
-      <p class="text-bg" :style="{ fontSize: sizeMultiplier * 0.8 + 'rem' }">{{ numEpisodesIncomplete }}</p>
+    <div class="ns-card__text">
+      <p class="ns-card__title">{{ displayTitle }}<widgets-explicit-indicator v-if="isExplicit" /></p>
+      <p v-if="displayLineTwo">{{ displayLineTwo }}</p>
+      <p v-if="displaySortLine">{{ displaySortLine }}</p>
     </div>
   </div>
 </template>
 
 <script>
+import { shortTitle } from '@/utils/bookTitle'
 import { Capacitor } from '@capacitor/core'
 import libraryPressInteraction from '@/mixins/libraryPressInteraction'
 import shelfEntityPeek from '@/mixins/shelfEntityPeek'
@@ -159,7 +65,6 @@ export default {
     },
     bookCoverAspectRatio: Number,
     showSequence: Boolean,
-    isAltViewEnabled: Boolean,
     bookMount: {
       // Book can be passed as prop or set with setEntity()
       type: Object,
@@ -176,11 +81,13 @@ export default {
       imageReady: false,
       selected: false,
       isSelectionMode: false,
-      showCoverBg: false,
       localLibraryItem: null
     }
   },
   watch: {
+    bookCoverSrc() {
+      this.imageReady = false
+    },
     bookMount: {
       handler(newVal) {
         if (newVal) {
@@ -208,27 +115,14 @@ export default {
     isPodcast() {
       return this.mediaType === 'podcast'
     },
-    placeholderUrl() {
-      return '/book_placeholder_nightshelf.svg'
-    },
     bookCoverSrc() {
       if (this.isLocal) {
         if (this.libraryItem.coverContentUrl) return Capacitor.convertFileSrc(this.libraryItem.coverContentUrl)
-        return this.placeholderUrl
       }
-      return this.store.getters['globals/getLibraryItemCoverSrc'](this._libraryItem, this.placeholderUrl)
+      return this.store.getters['globals/getLibraryItemCoverSrc'](this._libraryItem)
     },
     libraryItemId() {
       return this._libraryItem.id
-    },
-    libraryId() {
-      return this._libraryItem.libraryId
-    },
-    hasEbook() {
-      return this.media.ebookFile
-    },
-    numTracks() {
-      return this.media.numTracks
     },
     numEpisodes() {
       if (this.isLocal && this.isPodcast && this.media.episodes) return this.media.episodes.length
@@ -238,31 +132,16 @@ export default {
       if (this.isLocal) return 0
       return this._libraryItem.numEpisodesIncomplete || 0
     },
-    processingBatch() {
-      return this.store.state.processingBatch
-    },
-    booksInSeries() {
-      // Only added to audiobook object when collapseSeries is enabled
-      return this._libraryItem.booksInSeries
-    },
-    hasCover() {
-      return !!this.media.coverPath
-    },
-    squareAspectRatio() {
-      return this.bookCoverAspectRatio === 1
-    },
-    sizeMultiplier() {
-      var baseSize = this.squareAspectRatio ? 192 : 120
-      return this.width / baseSize
+    /** One short fact in the corner: place in the series, or how many are inside. */
+    badge() {
+      if (this.seriesSequenceList) return `#${this.seriesSequenceList}`
+      if (this.booksInSeries) return this.booksInSeries
+      if (this.seriesSequence && this.showSequence) return `#${this.seriesSequence}`
+      if (this.recentEpisode) return this.recentEpisodeNumber ? `#${this.recentEpisodeNumber}` : null
+      return this.numEpisodesIncomplete || this.numEpisodes || null
     },
     title() {
       return this.mediaMetadata.title || ''
-    },
-    playIconFontSize() {
-      return Math.max(2, 3 * this.sizeMultiplier)
-    },
-    authors() {
-      return this.mediaMetadata.authors || []
     },
     author() {
       if (this.isPodcast) return this.mediaMetadata.author
@@ -309,7 +188,7 @@ export default {
 
       const ignorePrefix = this.orderBy === 'media.metadata.title' && this.sortingIgnorePrefix
       if (this.collapsedSeries) return ignorePrefix ? this.collapsedSeries.nameIgnorePrefix : this.collapsedSeries.name
-      return ignorePrefix ? this.mediaMetadata.titleIgnorePrefix : this.title
+      return shortTitle(ignorePrefix ? this.mediaMetadata.titleIgnorePrefix : this.title)
     },
     displayLineTwo() {
       if (this.recentEpisode) return this.title
@@ -321,9 +200,9 @@ export default {
     },
     displaySortLine() {
       if (this.collapsedSeries) return null
-      if (this.orderBy === 'mtimeMs') return 'Modified ' + this.$formatDate(this._libraryItem.mtimeMs)
-      if (this.orderBy === 'birthtimeMs') return 'Born ' + this.$formatDate(this._libraryItem.birthtimeMs)
-      if (this.orderBy === 'addedAt') return this.$getString('LabelAddedDate', [this.$formatDate(this._libraryItem.addedAt)])
+      if (this.orderBy === 'mtimeMs') return 'Modified ' + this.$formatDate(this._libraryItem.mtimeMs, 'd MMM yyyy')
+      if (this.orderBy === 'birthtimeMs') return 'Born ' + this.$formatDate(this._libraryItem.birthtimeMs, 'd MMM yyyy')
+      if (this.orderBy === 'addedAt') return this.$getString('LabelAddedDate', [this.$formatDate(this._libraryItem.addedAt, 'd MMM yyyy')])
       if (this.orderBy === 'media.duration') return 'Duration: ' + this.$elapsedPrettyExtended(this.media.duration, false)
       if (this.orderBy === 'size') return 'Size: ' + this.$bytesPretty(this._libraryItem.size)
       if (this.orderBy === 'media.numTracks') return `${this.numEpisodes} Episodes`
@@ -347,10 +226,6 @@ export default {
     userProgressPercent() {
       if (this.useEBookProgress) return Math.max(Math.min(1, this.userProgress.ebookProgress), 0)
       return Math.max(Math.min(1, this.userProgress?.progress || 0), 0) || 0
-    },
-    showRailProgress() {
-      // Always show terminal chrome on rails; empty track when unread
-      return true
     },
     itemIsFinished() {
       return !!this.userProgress?.isFinished
@@ -390,57 +265,8 @@ export default {
     isExplicit() {
       return !!this.mediaMetadata.explicit
     },
-    overlayWrapperClasslist() {
-      var classes = []
-      if (this.isSelectionMode) classes.push('bg-opacity-60')
-      else classes.push('bg-opacity-40')
-      if (this.selected) {
-        classes.push('border-2 border-warning')
-      }
-      return classes
-    },
     store() {
       return this.$store || this.$nuxt.$store
-    },
-    userCanUpdate() {
-      return this.store.getters['user/getUserCanUpdate']
-    },
-    userCanDelete() {
-      return this.store.getters['user/getUserCanDelete']
-    },
-    userCanDownload() {
-      return this.store.getters['user/getUserCanDownload']
-    },
-    titleFontSize() {
-      return 0.75 * this.sizeMultiplier
-    },
-    authorFontSize() {
-      return 0.6 * this.sizeMultiplier
-    },
-    placeholderCoverPadding() {
-      return 0.8 * this.sizeMultiplier
-    },
-    authorBottom() {
-      return 0.75 * this.sizeMultiplier
-    },
-    titleCleaned() {
-      if (!this.title) return ''
-      if (this.title.length > 60) {
-        return this.title.slice(0, 57) + '...'
-      }
-      return this.title
-    },
-    authorCleaned() {
-      if (!this.author) return ''
-      if (this.author.length > 30) {
-        return this.author.slice(0, 27) + '...'
-      }
-      return this.author
-    },
-    titleDisplayBottomOffset() {
-      if (!this.isAltViewEnabled) return 0
-      else if (!this.displaySortLine) return 3 * this.sizeMultiplier
-      return 4.25 * this.sizeMultiplier
     },
     showHasLocalDownload() {
       if (this.localLibraryItem || this.isLocal) {
@@ -456,10 +282,6 @@ export default {
       if (this.booksInSeries) return null
       return this._libraryItem.rssFeed || null
     },
-    showPlayButton() {
-      return false
-      // return !this.isMissing && !this.isInvalid && !this.isStreaming && (this.numTracks || this.recentEpisode)
-    }
   },
   methods: {
     setSelectionMode(val) {
@@ -619,32 +441,6 @@ export default {
         this.$el.remove()
       }
     },
-    setCoverBg() {
-      if (this.$refs.coverBg) {
-        this.$refs.coverBg.style.backgroundImage = `url("${this.bookCoverSrc}")`
-      }
-    },
-    imageLoaded() {
-      this.imageReady = true
-
-      if (this.$refs.cover && this.bookCoverSrc !== this.placeholderUrl) {
-        const { naturalWidth, naturalHeight } = this.$refs.cover
-        const aspectRatio = naturalHeight / naturalWidth
-        const arDiff = Math.abs(aspectRatio - this.bookCoverAspectRatio)
-
-        // If image aspect ratio is <= 1.45 or >= 1.75 then use cover bg, otherwise stretch to fit
-        if (arDiff > 0.15) {
-          this.showCoverBg = true
-          this.$nextTick(this.setCoverBg)
-        } else {
-          this.showCoverBg = false
-        }
-      }
-    },
-    imageError() {
-      if (!this.$refs.cover || this.$refs.cover.src.endsWith(this.placeholderUrl)) return
-      this.$refs.cover.src = this.placeholderUrl
-    }
   },
   mounted() {
     if (this.bookMount) {
@@ -657,67 +453,3 @@ export default {
   }
 }
 </script>
-
-<style scoped>
-/*
- * Rail cards previously carried their own border and :active scale. Both now
- * come from .ns-cover-surface, which is driven by the press state machine —
- * :active fires on any touch, including the start of a scroll.
- *
- * Deliberately no `overflow: hidden`. This class is applied by the very same
- * flag that turns titles on, and the title block hangs below the cover — so
- * clipping here silently hid every title in alt view. The artwork is already
- * clipped by the inner layer that owns it.
- */
-
-.rail-progress {
-  pointer-events: none;
-}
-
-.rail-progress__inner {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 4px 4px;
-  background: linear-gradient(to top, rgb(var(--color-bg) / 0.92), rgb(var(--color-bg) / 0.55));
-  border-top: 1px solid rgb(var(--color-fg) / 0.22);
-}
-
-.rail-progress__bracket {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 9px;
-  line-height: 1;
-  color: rgb(var(--color-success));
-  flex: none;
-}
-
-.rail-progress__track {
-  flex: 1;
-  height: 3px;
-  background: rgb(var(--color-border));
-  overflow: hidden;
-  border-radius: 1px;
-}
-
-.rail-progress__fill {
-  height: 100%;
-  background: linear-gradient(90deg, rgb(var(--color-success)) 0%, rgb(var(--color-info)) 55%, rgb(var(--color-accent)) 100%);
-  box-shadow: 0 0 6px rgb(55 244 153 / 0.45);
-  transition: width 200ms ease-out;
-}
-
-.rail-progress__fill--done {
-  background: rgb(var(--color-success));
-  box-shadow: 0 0 6px rgb(55 244 153 / 0.55);
-}
-
-.rail-progress__pct {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 8px;
-  line-height: 1;
-  color: rgb(var(--color-fg) / 0.75);
-  min-width: 1.1rem;
-  text-align: right;
-  flex: none;
-}
-</style>

@@ -93,7 +93,7 @@ export const actions = {
       })
       .catch((error) => {
         console.error('Failed', error)
-        commit('set', [])
+        // Keep the list we have: a dropped request does not mean the libraries are gone
         return false
       })
   },

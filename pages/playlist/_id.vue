@@ -1,33 +1,21 @@
 <template>
-  <div class="w-full h-full">
-    <div class="w-full h-full overflow-y-auto py-6 md:p-8">
-      <div class="w-full flex justify-center">
-        <covers-playlist-cover :items="playlistItems" :width="180" :height="180" />
-      </div>
-      <div class="flex-grow px-1 py-6">
-        <div class="flex items-center px-3">
-          <h1 class="text-xl font-sans">
-            {{ playlistName }}
-          </h1>
-          <div class="flex-grow" />
-          <ui-btn v-if="showPlayButton" color="success" :padding-x="4" :loading="playerIsStartingForThisMedia" small class="flex items-center justify-center mx-1 w-24" @click="playClick">
-            <span class="material-symbols text-2xl fill">{{ playerIsPlaying ? 'pause' : 'play_arrow' }}</span>
-            <span class="px-1 text-sm">{{ playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay }}</span>
-          </ui-btn>
-        </div>
-
-        <div class="my-8 max-w-2xl px-3">
-          <p class="text-base text-fg">{{ description }}</p>
-        </div>
-
-        <tables-playlist-items-table :items="playlistItems" :playlist-id="playlist.id" @showMore="showMore" />
+  <div class="w-full h-full overflow-y-auto px-3 pb-6">
+    <div class="flex items-end gap-4 px-3 pb-5">
+      <covers-group-cover :name="playlistName" :book-items="playlistItems.map((entry) => entry.libraryItem)" :width="136" :height="136" class="flex-none rounded-[32px]" />
+      <div class="min-w-0 flex-1 pb-1">
+        <h2 class="ns-title text-3xl line-clamp-4">{{ playlistName }}</h2>
+        <p class="mt-1 font-semibold text-on-surface-variant">{{ playlistItems.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [playlistItems.length]) }}</p>
       </div>
     </div>
-
+    <ui-btn v-if="showPlayButton" color="filled" class="w-full !min-h-[64px] text-lg mb-4" :loading="playerIsStartingForThisMedia" @click="playClick"><ui-icon :name="playerIsPlaying ? 'pause' : 'play_arrow'" fill :size="32" />{{ playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay }}</ui-btn>
+    <p v-if="description" class="px-3 mb-4 text-lg leading-relaxed">{{ description }}</p>
+    <div class="grid gap-2">
+      <cards-item-row v-for="entry in rows" :key="entry.key" :entity="entry.entity">
+        <ui-icon-btn icon="more_vert" borderless class="-mr-2 -ml-1" :aria-label="$strings.ButtonMoreOptions" @click="showMore(entry.source)" />
+      </cards-item-row>
+    </div>
     <modals-item-more-menu-modal v-model="showMoreMenu" :library-item="selectedLibraryItem" :episode="selectedEpisode" :playlist="playlist" hide-rss-feed-option :processing.sync="processing" />
-    <div v-show="processing" class="fixed top-0 left-0 w-screen h-screen flex items-center justify-center bg-black/50 z-50">
-      <ui-loading-indicator />
-    </div>
+    <div v-show="processing" class="fixed inset-0 flex items-center justify-center bg-black/60 z-50"><ui-loading-indicator /></div>
   </div>
 </template>
 
@@ -81,6 +69,14 @@ export default {
     }
   },
   computed: {
+    rows() {
+      return this.playlistItems
+        .filter((source) => source.libraryItem)
+        .map((source) => {
+          const item = { ...source.libraryItem, localLibraryItem: source.libraryItem.localLibraryItem || source.localLibraryItem || null }
+          return { key: `${item.id}-${source.episodeId || ''}`, source, entity: source.episode ? { ...item, recentEpisode: source.episode } : item }
+        })
+    },
     bookCoverAspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
     },

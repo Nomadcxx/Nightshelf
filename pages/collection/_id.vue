@@ -1,32 +1,16 @@
 <template>
-  <div class="w-full h-full">
-    <div class="w-full h-full overflow-y-auto px-2 py-6 md:p-8">
-      <div class="w-full flex justify-center md:block sm:w-32 md:w-52" style="min-width: 240px">
-        <div class="relative" style="height: fit-content">
-          <covers-collection-cover :book-items="bookItems" :width="240" :height="120 * bookCoverAspectRatio" :book-cover-aspect-ratio="bookCoverAspectRatio" />
-        </div>
-      </div>
-      <div class="flex-grow py-6">
-        <div class="flex items-center px-2">
-          <h1 class="text-xl font-sans">
-            {{ collectionName }}
-          </h1>
-          <div class="flex-grow" />
-          <ui-btn v-if="showPlayButton" color="success" :padding-x="4" :loading="playerIsStartingForThisMedia" small class="flex items-center justify-center mx-1 w-24" @click="playClick">
-            <span class="material-symbols text-2xl fill">{{ playerIsPlaying ? 'pause' : 'play_arrow' }}</span>
-            <span class="px-1 text-sm">{{ playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay }}</span>
-          </ui-btn>
-        </div>
-
-        <div class="my-8 max-w-2xl px-2">
-          <p class="text-base text-fg">{{ description }}</p>
-        </div>
-
-        <tables-collection-books-table :books="bookItems" :collection-id="collection.id" />
+  <div class="w-full h-full overflow-y-auto px-3 pb-6">
+    <div class="flex items-end gap-4 px-3 pb-5">
+      <covers-group-cover :name="collectionName" :book-items="bookItems" :width="136" :height="136" class="flex-none rounded-[32px]" />
+      <div class="min-w-0 flex-1 pb-1">
+        <h2 class="ns-title text-3xl line-clamp-4">{{ collectionName }}</h2>
+        <p class="mt-1 font-semibold text-on-surface-variant">{{ bookItems.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [bookItems.length]) }}</p>
       </div>
     </div>
-    <div v-show="processingRemove" class="absolute top-0 left-0 w-full h-full z-10 bg-black bg-opacity-40 flex items-center justify-center">
-      <ui-loading-indicator />
+    <ui-btn v-if="showPlayButton" color="filled" class="w-full !min-h-[64px] text-lg mb-4" :loading="playerIsStartingForThisMedia" @click="playClick"><ui-icon :name="playerIsPlaying ? 'pause' : 'play_arrow'" fill :size="32" />{{ playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay }}</ui-btn>
+    <p v-if="description" class="px-3 mb-4 text-lg leading-relaxed">{{ description }}</p>
+    <div class="grid gap-2">
+      <cards-item-row v-for="book in bookItems" :key="book.id" :entity="book" />
     </div>
   </div>
 </template>

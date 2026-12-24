@@ -1,0 +1,263 @@
+/*
+ * Shared Material 3 controls.
+ *
+ * Every rule paints with --md-* roles only, so a control placed on a
+ * cover-coloured surface takes that cover's colours without knowing about it.
+ */
+
+.ns-icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+}
+
+/* --- type ----------------------------------------------------------------- */
+
+.ns-title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.ns-section-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+/* --- pressing ------------------------------------------------------------- */
+
+/* The M3 state layer: a wash of the text colour over whatever is underneath. */
+.ns-press {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.ns-press:active:not(:disabled) {
+  background-image: linear-gradient(rgb(var(--md-on-surface) / 0.12), rgb(var(--md-on-surface) / 0.12));
+}
+:focus-visible {
+  outline: 3px solid rgb(var(--md-primary));
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* --- buttons -------------------------------------------------------------- */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: 28px;
+  padding: 0 24px;
+  font-weight: 700;
+  background-color: rgb(var(--md-secondary-container));
+  color: rgb(var(--md-on-secondary-container));
+}
+.btn.btn-small {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+}
+.btn.btn-filled {
+  background-color: rgb(var(--md-primary));
+  color: rgb(var(--md-on-primary));
+}
+.btn.btn-error {
+  background-color: rgb(var(--md-error-container));
+  color: rgb(var(--md-on-error-container));
+}
+.btn.btn-text {
+  background-color: transparent;
+  color: rgb(var(--md-primary));
+  padding: 0 16px;
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+
+.icon-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 28px;
+  font-size: 1.5rem;
+  background-color: rgb(var(--md-surface-container-highest));
+}
+.icon-btn.is-plain {
+  background-color: transparent;
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+
+/* --- segmented choice ----------------------------------------------------- */
+
+.ns-segments {
+  display: flex;
+  gap: 4px;
+}
+.ns-segments > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 4px;
+  border-radius: 12px;
+  background-color: rgb(var(--md-surface-container-highest));
+  color: rgb(var(--md-on-surface));
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1.15;
+}
+.ns-segments > button:first-child {
+  border-radius: 28px 12px 12px 28px;
+}
+.ns-segments > button:last-child {
+  border-radius: 12px 28px 28px 12px;
+}
+.ns-segments > button[aria-pressed='true'],
+.ns-segments > button[aria-selected='true'] {
+  border-radius: 28px;
+  background-color: rgb(var(--md-primary));
+  color: rgb(var(--md-on-primary));
+}
+
+/* --- chips ---------------------------------------------------------------- */
+
+.ns-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ns-chips::-webkit-scrollbar {
+  display: none;
+}
+.ns-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 15rem;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 16px;
+  background-color: rgb(var(--md-surface-container-high));
+  color: rgb(var(--md-on-surface));
+  font-weight: 600;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.ns-chip[aria-pressed='true'],
+.ns-chip[aria-selected='true'],
+.ns-chip.is-current {
+  border-radius: 28px;
+  background-color: rgb(var(--md-secondary-container));
+  color: rgb(var(--md-on-secondary-container));
+}
+
+/* --- rows ----------------------------------------------------------------- */
+
+.ns-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 20px;
+  text-align: left;
+  font-size: 1rem;
+  color: rgb(var(--md-on-surface));
+}
+.ns-row > .ns-icon {
+  font-size: 1.5rem;
+}
+.ns-row.is-selected {
+  background-color: rgb(var(--md-secondary-container));
+  color: rgb(var(--md-on-secondary-container));
+  font-weight: 700;
+}
+
+/* A run of related rows, joined into one card with a hairline of canvas between. */
+.ns-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  border-radius: 28px;
+  overflow: hidden;
+}
+.ns-group > * {
+  background-color: rgb(var(--md-surface-container));
+}
+
+/* --- text fields ---------------------------------------------------------- */
+
+.ns-field {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 0;
+  background-color: rgb(var(--md-surface-container-highest));
+  color: rgb(var(--md-on-surface));
+  font-size: 1rem;
+  box-shadow: inset 0 0 0 1px rgb(var(--md-outline) / 0.5);
+}
+.ns-field:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgb(var(--md-primary));
+}
+.ns-field::placeholder {
+  color: rgb(var(--md-on-surface-variant));
+  opacity: 1;
+}
+.ns-field:disabled {
+  opacity: 0.6;
+}
+select.ns-field {
+  appearance: none;
+}
+
+/* --- transport ------------------------------------------------------------ */
+
+/* Back, play, forward. The same three targets on Home and in the player. */
+.ns-deck {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 8px;
+}
+.ns-deck > button {
+  display: grid;
+  place-items: center;
+  border-radius: 48px;
+  background-color: rgb(var(--md-surface-container-highest));
+  color: rgb(var(--md-on-surface));
+}
+.ns-deck > button.is-play {
+  border-radius: 32px;
+  background-color: rgb(var(--md-primary));
+  color: rgb(var(--md-on-primary));
+}
+.ns-deck > button:disabled {
+  opacity: 0.5;
+}
+
+/* Timestamps inside sanitised descriptions. */
+.time-marker {
+  color: rgb(var(--md-primary));
+  font-weight: 600;
+  text-decoration: underline;
+}

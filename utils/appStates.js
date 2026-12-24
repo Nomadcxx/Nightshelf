@@ -45,7 +45,7 @@ const STATE_DESCRIPTIONS = {
     isMessage: true
   },
   error: {
-    icon: 'error_outline',
+    icon: 'error',
     titleKey: 'MessageServerCouldNotBeReached',
     bodyKey: null,
     canRetry: true,

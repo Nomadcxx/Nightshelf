@@ -1,16 +1,10 @@
 <template>
-  <div :key="playlist.id" :id="`playlist-row-${playlist.id}`" class="flex items-center px-3 py-2 justify-start relative border-y border-fg/5" :class="inPlaylist ? 'bg-primary/20' : ''">
-    <div v-if="inPlaylist" class="absolute top-0 left-0 h-full w-1 bg-success z-10" />
-    <div class="w-14 min-w-[56px] text-center" @click.stop="clickCover">
-      <covers-playlist-cover :items="items" :width="52" :height="52" />
-    </div>
-    <div class="flex-grow overflow-hidden">
-      <p class="px-2 truncate text-sm">{{ playlist.name }}</p>
-    </div>
-    <div class="w-24 min-w-[96px] px-1">
-      <ui-btn v-if="inPlaylist" small class="w-full" @click.stop="click">{{ $strings.ButtonRemove }}</ui-btn>
-      <ui-btn v-else small class="w-full" @click.stop="click">{{ $strings.ButtonAdd }}</ui-btn>
-    </div>
+  <div :id="`playlist-row-${playlist.id}`" class="ns-row" :class="{ 'is-selected': inPlaylist }">
+    <button type="button" class="flex flex-1 min-w-0 items-center gap-4 text-left ns-press" @click.stop="clickCover">
+      <covers-group-cover :name="playlist.name" :book-items="items.map((item) => item.libraryItem).filter(Boolean)" :width="64" :height="56" class="flex-none rounded-2xl" />
+      <span class="min-w-0"><span class="block truncate font-bold">{{ playlist.name }}</span><span class="block text-sm">{{ items.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [items.length]) }}</span></span>
+    </button>
+    <ui-btn small :aria-label="`${inPlaylist ? $strings.ButtonRemove : $strings.ButtonAdd}: ${playlist.name}`" @click.stop="click">{{ inPlaylist ? $strings.ButtonRemove : $strings.ButtonAdd }}</ui-btn>
   </div>
 </template>
 

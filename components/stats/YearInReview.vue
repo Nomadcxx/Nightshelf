@@ -8,6 +8,7 @@
 </template>
 
 <script>
+import { drawIcon } from '@/utils/canvasIcon'
 import { FileSharer } from '@webnativellc/capacitor-filesharer'
 
 export default {
@@ -54,7 +55,7 @@ export default {
 
       const addText = (text, fontSize, fontWeight, color, letterSpacing, x, y, maxWidth = 0) => {
         ctx.fillStyle = color
-        ctx.font = `${fontWeight} ${fontSize} Source Sans Pro`
+        ctx.font = `${fontWeight} ${fontSize} Figtree`
         ctx.letterSpacing = letterSpacing
 
         // If maxWidth is specified then continue to remove chars until under maxWidth and add ellipsis
@@ -71,12 +72,6 @@ export default {
         }
 
         ctx.fillText(text, x, y)
-      }
-
-      const addIcon = (icon, color, fontSize, x, y) => {
-        ctx.fillStyle = color
-        ctx.font = `${fontSize} Material Symbols Rounded`
-        ctx.fillText(icon, x, y)
       }
 
       // Bg color
@@ -147,7 +142,7 @@ export default {
       // Top Nightshelf branding
       let tanColor = '#ffdb70'
       addText('Nightshelf', '28px', 'normal', tanColor, '0px', 15, 36)
-      addText(`${this.year} YEAR IN REVIEW`, '18px', 'bold', 'white', '1px', 65, 51)
+      addText(`${this.year} YEAR IN REVIEW`, '18px', 'bold', 'white', '1px', 15, 62)
 
       // Top left box
       createRoundedRect(50, 100, 340, 160)
@@ -162,19 +157,19 @@ export default {
       createRoundedRect(410, 100, 340, 160)
       addText(this.$elapsedPrettyExtended(this.yearStats.totalListeningTime, true, false), '40px', 'bold', 'white', '0px', 500, 165)
       addText('spent listening', '28px', 'normal', tanColor, '0px', 500, 205)
-      addIcon('watch_later', 'white', '52px', 440, 180)
+      drawIcon(ctx, 'schedule', 'white', 52, 440, 208)
 
       // Box bottom left
       createRoundedRect(50, 280, 340, 160)
       addText(this.yearStats.totalListeningSessions, '64px', 'bold', 'white', '0px', 160, 345)
       addText('sessions', '28px', 'normal', tanColor, '1px', 160, 390)
-      addIcon('headphones', 'white', '52px', 95, 360)
+      drawIcon(ctx, 'headphones', 'white', 52, 95, 388)
 
       // Box bottom right
       createRoundedRect(410, 280, 340, 160)
       addText(this.yearStats.numBooksListened, '64px', 'bold', 'white', '0px', 500, 345)
       addText('books listened to', '28px', 'normal', tanColor, '0px', 500, 390)
-      addIcon('local_library', 'white', '52px', 440, 360)
+      drawIcon(ctx, 'local_library', 'white', 52, 440, 388)
 
       if (!this.variant) {
         // Text stats

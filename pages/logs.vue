@@ -1,33 +1,23 @@
 <template>
-  <div class="w-full h-full py-4">
-    <div class="flex items-center mb-2 space-x-2 px-4">
-      <p class="text-lg font-bold">{{ $strings.ButtonLogs }}</p>
-      <ui-icon-btn outlined borderless :icon="isCopied ? 'check' : 'content_copy'" @click="copyToClipboard" />
-      <ui-icon-btn outlined borderless icon="share" @click="shareLogs" />
-      <div class="flex-grow"></div>
-      <ui-icon-btn outlined borderless icon="more_vert" @click="showDialog = true" />
+  <div class="w-full h-full flex flex-col">
+    <div class="flex justify-end px-2 flex-none">
+      <ui-icon-btn borderless :icon="isCopied ? 'check' : 'content_copy'" :aria-label="$strings.ButtonCopy" @click="copyToClipboard" />
+      <ui-icon-btn borderless icon="share" :aria-label="$strings.ButtonShare" @click="shareLogs" />
+      <ui-icon-btn borderless icon="more_vert" :aria-label="$strings.ButtonMoreOptions" @click="showDialog = true" />
     </div>
-
-    <div class="w-full h-[calc(100%-40px)] overflow-y-auto relative" ref="logContainer">
-      <div v-if="!logs.length && !isLoading" class="flex items-center justify-center h-32 p-4">
-        <p class="text-fg-muted">{{ $strings.MessageNoLogs }}</p>
-      </div>
-      <div v-if="hasScrolled" class="sticky top-0 left-0 w-full h-10 bg-gradient-to-t from-transparent to-bg z-10 pointer-events-none"></div>
-
-      <div v-for="(log, index) in logs" :key="log.id" class="py-2 px-4" :class="{ 'bg-fg/5': index % 2 === 0 }">
-        <div class="flex items-center space-x-4 mb-1">
-          <div class="text-xs uppercase font-bold" :class="{ 'text-error': log.level === 'error', 'text-info': log.level === 'info' }">{{ log.level }}</div>
-          <div class="text-xs text-fg-muted">{{ formatEpochToDatetimeString(log.timestamp) }}</div>
-          <div class="flex-grow"></div>
-          <div class="text-xs text-fg-muted">{{ log.tag }}</div>
+    <div ref="logContainer" class="flex-1 min-h-0 overflow-y-auto px-3 pb-6">
+      <p v-if="!logs.length && !isLoading" class="px-3 py-6 text-on-surface-variant">{{ $strings.MessageNoLogs }}</p>
+      <div v-else class="ns-group">
+        <div v-for="log in logs" :key="log.id" class="px-4 py-3">
+          <p class="flex flex-wrap gap-x-3 text-sm text-on-surface-variant"><span class="font-bold" :class="log.level === 'error' ? 'text-error' : 'text-primary'">{{ log.level }}</span><span>{{ formatEpochToDatetimeString(log.timestamp) }}</span><span>{{ log.tag }}</span></p>
+          <p class="mt-1 text-[0.9375rem] break-words">{{ maskServerAddress ? log.maskedMessage : log.message }}</p>
         </div>
-        <div class="text-xs break-words">{{ maskServerAddress ? log.maskedMessage : log.message }}</div>
       </div>
     </div>
-
-    <modals-dialog v-model="showDialog" :items="dialogItems" @action="dialogAction" />
+    <modals-dialog v-model="showDialog" :title="$strings.ButtonLogs" :items="dialogItems" @action="dialogAction" />
   </div>
 </template>
+
 <script>
 import { AbsLogger } from '@/plugins/capacitor'
 import { FileSharer } from '@webnativellc/capacitor-filesharer'
@@ -38,7 +28,6 @@ export default {
       logs: [],
       isLoading: true,
       isCopied: false,
-      hasScrolled: false,
       maskServerAddress: true,
       showDialog: false
     }
@@ -127,9 +116,15 @@ export default {
         }
       })
     },
+    onLog(log) {
+      log.maskedMessage = this.maskLogMessage(log.message)
+      this.logs.push(log)
+      this.logs.sort((a, b) => a.timestamp - b.timestamp)
+      this.$nextTick(this.scrollToBottom)
+    },
     scrollToBottom() {
+      if (!this.$refs.logContainer) return
       this.$refs.logContainer.scrollTop = this.$refs.logContainer.scrollHeight
-      this.hasScrolled = this.$refs.logContainer.scrollTop > 0
     },
     maskLogMessage(message) {
       return message.replace(/(https?:\/\/)\S+/g, '$1[SERVER_ADDRESS]')
@@ -155,20 +150,14 @@ export default {
         })
     }
   },
-  mounted() {
-    AbsLogger.addListener('onLog', (log) => {
-      log.maskedMessage = this.maskLogMessage(log.message)
-      this.logs.push(log)
-      this.logs.sort((a, b) => a.timestamp - b.timestamp)
-
-      this.$nextTick(() => {
-        this.scrollToBottom()
-      })
-    })
+  async mounted() {
     this.loadLogs()
+    const listener = await AbsLogger.addListener('onLog', this.onLog)
+    if (this._isDestroyed) listener.remove()
+    else this.logListener = listener
   },
   beforeDestroy() {
-    AbsLogger.removeAllListeners()
+    this.logListener?.remove()
   }
 }
 </script>

@@ -1,18 +1,32 @@
 <template>
-  <div ref="wrapper" class="modal modal-bg w-full h-full max-h-screen fixed top-0 left-0 bg-primary bg-opacity-75 flex items-center justify-center z-50 opacity-0">
-    <div class="absolute top-0 left-0 w-full h-40 bg-gradient-to-b from-black to-transparent opacity-90 pointer-events-none" />
+  <div ref="wrapper" class="modal modal-bg fixed inset-0 z-50 flex justify-center bg-black/60" :class="sheet ? 'items-end' : 'items-center'" :style="colors" @keydown.esc="show = false">
+    <template v-if="!sheet">
+      <button type="button" :aria-label="$strings.ButtonClose" class="absolute z-40 top-10 right-3 icon-btn ns-press" @click="show = false">
+        <ui-icon name="close" />
+      </button>
+      <slot name="outer" />
+    </template>
 
-    <button type="button" :aria-label="$strings.ButtonClose" class="absolute z-40 top-10 right-3 h-12 w-12 flex items-center justify-center text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="show = false">
-      <ui-ph-icon name="close" :size="28" />
-    </button>
-    <slot name="outer" />
-    <div ref="content" style="min-height: 200px" class="relative text-fg max-h-screen" :style="{ height: modalHeight, width: modalWidth, maxWidth: maxWidth }" v-click-outside="clickBg">
-      <slot />
+    <div ref="content" class="relative text-on-surface" :class="sheet ? 'ns-bottom-sheet' : 'max-h-screen'" :style="contentStyle" role="dialog" aria-modal="true" :aria-label="title || null" tabindex="-1" v-click-outside="clickBg">
+      <header v-if="sheet" class="flex items-center gap-2 pl-6 pr-3 pt-4 pb-2">
+        <h2 class="ns-section-title flex-1 min-w-0 truncate">{{ title }}</h2>
+        <slot name="actions" />
+        <ui-icon-btn icon="close" borderless :aria-label="$strings.ButtonClose" @click="show = false" />
+      </header>
+      <div v-if="sheet" ref="scroller" class="ns-sheet-scroll"><slot /></div>
+      <slot v-else />
     </div>
   </div>
 </template>
 
 <script>
+import { schemeVars } from '@/utils/coverScheme'
+
+/**
+ * Everything that covers the screen. With `sheet` it is a titled bottom sheet,
+ * which is what any short list or form should use; without it the slot owns the
+ * whole screen (cover viewer, podcast feed).
+ */
 export default {
   props: {
     value: Boolean,
@@ -21,6 +35,8 @@ export default {
       type: Boolean,
       default: true
     },
+    sheet: Boolean,
+    title: String,
     width: {
       type: [String, Number],
       default: 500
@@ -34,22 +50,17 @@ export default {
       default: '90%'
     }
   },
-  data() {
-    return {
-      el: null,
-      content: null
-    }
-  },
   watch: {
     show(newVal) {
-      if (newVal) {
-        this.setShow()
-      } else {
-        this.setHide()
-      }
+      if (newVal) this.setShow()
+      else this.setHide()
     }
   },
   computed: {
+    /** Sheets hang off the body, outside the screen that opened them, so they take its cover's colours here. */
+    colors() {
+      return schemeVars(this.$store.getters['globals/screenScheme'])
+    },
     show: {
       get() {
         return this.value
@@ -58,42 +69,39 @@ export default {
         this.$emit('input', val)
       }
     },
-    modalHeight() {
-      if (typeof this.height === 'string') {
-        return this.height
-      } else {
-        return this.height + 'px'
-      }
+    contentStyle() {
+      if (this.sheet) return null
+      const size = (value) => (typeof value === 'string' ? value : `${value}px`)
+      return { minHeight: '200px', height: size(this.height), width: size(this.width), maxWidth: this.maxWidth }
     },
-    modalWidth() {
-      return typeof this.width === 'string' ? this.width : this.width + 'px'
+    hiddenTransform() {
+      return this.sheet ? 'translateY(100%)' : 'scale(0.9)'
     }
   },
   methods: {
     clickBg(ev) {
       if (this.processing && this.persistent) return
-      if (ev && ev.srcElement && ev.srcElement.classList && ev.srcElement.classList.contains('modal-bg')) {
-        this.show = false
-      }
+      if (ev?.target?.classList?.contains('modal-bg')) this.show = false
     },
     setShow() {
       this.$store.commit('globals/setIsModalOpen', true)
-
+      this.returnFocusTo = document.activeElement
+      this.content.style.transform = this.hiddenTransform
       document.body.appendChild(this.el)
-      setTimeout(() => {
-        this.content.style.transform = 'scale(1)'
-      }, 10)
       document.documentElement.classList.add('modal-open')
+      // Reading layout commits the starting position, so the next line animates.
+      this.content.getBoundingClientRect()
+      this.content.style.transform = 'none'
+      this.content.focus({ preventScroll: true })
     },
     setHide() {
       this.$store.commit('globals/setIsModalOpen', false)
-
-      this.content.style.transform = 'scale(0)'
       this.el.remove()
       document.documentElement.classList.remove('modal-open')
+      if (this.returnFocusTo?.isConnected) this.returnFocusTo.focus({ preventScroll: true })
+      this.returnFocusTo = null
     },
     closeModalEvt() {
-      console.log('Close modal event')
       this.show = false
     }
   },
@@ -101,13 +109,37 @@ export default {
     this.$eventBus.$on('close-modal', this.closeModalEvt)
     this.el = this.$refs.wrapper
     this.content = this.$refs.content
-    this.content.style.transform = 'scale(0)'
-    this.content.style.transition = 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
-    this.el.style.opacity = 1
+    this.content.style.transition = 'transform var(--motion-sheet) var(--ease-night-out)'
     this.el.remove()
+    if (this.show) this.setShow()
   },
   beforeDestroy() {
     this.$eventBus.$off('close-modal', this.closeModalEvt)
+    // Leaving the page with the modal up would otherwise strand it on the body
+    // and leave the app believing something is still open.
+    if (this.show) this.setHide()
   }
 }
 </script>
+
+<style>
+.ns-bottom-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 82vh;
+  border-radius: 28px 28px 0 0;
+  background-color: rgb(var(--md-surface-container-high));
+  outline: none;
+}
+.ns-sheet-scroll {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+[data-motion='reduced'] .ns-bottom-sheet {
+  transition: none !important;
+}
+</style>

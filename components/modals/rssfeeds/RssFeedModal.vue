@@ -1,60 +1,32 @@
 <template>
-  <modals-fullscreen-modal v-model="show" :processing="processing">
-    <div class="flex items-end justify-end h-24 pr-4 pb-2">
-      <!-- <h1 class="text-lg">RSS Feed</h1> -->
-      <button class="flex" @click="show = false">
-        <span class="material-symbols">close</span>
-      </button>
-    </div>
-
-    <div class="w-full px-2 h-[calc(100%-176px)] overflow-y-auto">
-      <div v-if="currentFeed" class="w-full">
-        <div class="w-full relative">
-          <h1 class="text-lg mb-4">{{ $strings.HeaderRSSFeedIsOpen }}</h1>
-
-          <ui-text-input v-model="fullFeedUrl" class="text-sm" readonly />
-
-          <span class="material-symbols absolute right-2 bottom-2 p-0.5 text-base" :class="linkCopied ? 'text-success' : 'text-fg-muted'" @click="copyToClipboard(fullFeedUrl)">{{ linkCopied ? 'check' : 'content_copy' }}</span>
+  <modals-modal v-model="show" sheet :title="currentFeed ? $strings.HeaderRSSFeedIsOpen : $strings.ButtonOpenFeed" :processing="processing">
+    <div class="px-6 pt-2 grid gap-4">
+      <template v-if="currentFeed">
+        <div class="flex items-center gap-2">
+          <ui-text-input v-model="fullFeedUrl" class="flex-1" readonly aria-label="RSS" />
+          <ui-icon-btn :icon="linkCopied ? 'check' : 'content_copy'" :aria-label="$strings.ButtonCopy" @click="copyToClipboard(fullFeedUrl)" />
         </div>
-
-        <div v-if="currentFeed.meta" class="mt-5">
-          <div class="flex py-0.5">
-            <div class="w-48">
-              <span class="text-fg-muted uppercase text-sm">{{ $strings.LabelRSSFeedPreventIndexing }}</span>
-            </div>
-            <div>{{ currentFeed.meta.preventIndexing ? $strings.ButtonYes : $strings.LabelNo }}</div>
-          </div>
-          <div v-if="currentFeed.meta.ownerName" class="flex py-0.5">
-            <div class="w-48">
-              <span class="text-fg-muted uppercase text-sm">{{ $strings.LabelRSSFeedCustomOwnerName }}</span>
-            </div>
-            <div>{{ currentFeed.meta.ownerName }}</div>
-          </div>
-          <div v-if="currentFeed.meta.ownerEmail" class="flex py-0.5">
-            <div class="w-48">
-              <span class="text-fg-muted uppercase text-sm">{{ $strings.LabelRSSFeedCustomOwnerEmail }}</span>
-            </div>
-            <div>{{ currentFeed.meta.ownerEmail }}</div>
-          </div>
-        </div>
-      </div>
-      <div v-else class="w-full">
-        <div class="w-full relative mb-2">
+        <dl v-if="currentFeed.meta" class="grid gap-3">
+          <div><dt class="text-on-surface-variant">{{ $strings.LabelRSSFeedPreventIndexing }}</dt><dd class="font-semibold">{{ currentFeed.meta.preventIndexing ? $strings.ButtonYes : $strings.LabelNo }}</dd></div>
+          <div v-if="currentFeed.meta.ownerName"><dt class="text-on-surface-variant">{{ $strings.LabelRSSFeedCustomOwnerName }}</dt><dd class="font-semibold">{{ currentFeed.meta.ownerName }}</dd></div>
+          <div v-if="currentFeed.meta.ownerEmail"><dt class="text-on-surface-variant">{{ $strings.LabelRSSFeedCustomOwnerEmail }}</dt><dd class="font-semibold">{{ currentFeed.meta.ownerEmail }}</dd></div>
+        </dl>
+      </template>
+      <template v-else>
+        <div>
           <ui-text-input-with-label v-model="newFeedSlug" :label="$strings.LabelRSSFeedSlug" />
-          <p class="text-xs text-fg-muted py-0.5 px-1">{{ $getString('MessageFeedURLWillBe', [demoFeedUrl]) }}</p>
+          <p class="mt-1 text-sm text-on-surface-variant break-all">{{ $getString('MessageFeedURLWillBe', [demoFeedUrl]) }}</p>
         </div>
         <modals-rssfeeds-rss-feed-metadata-builder v-model="metadataDetails" />
-
-        <p v-if="isHttp" class="w-full pt-2 text-warning text-xs">{{ $strings.NoteRSSFeedPodcastAppsHttps }}</p>
-        <p v-if="hasEpisodesWithoutPubDate" class="w-full pt-2 text-warning text-xs">{{ $strings.NoteRSSFeedPodcastAppsPubDate }}</p>
-      </div>
+        <p v-if="isHttp" class="text-warning">{{ $strings.NoteRSSFeedPodcastAppsHttps }}</p>
+        <p v-if="hasEpisodesWithoutPubDate" class="text-warning">{{ $strings.NoteRSSFeedPodcastAppsPubDate }}</p>
+      </template>
+      <template v-if="userIsAdminOrUp">
+        <ui-btn v-if="currentFeed" color="error" class="w-full" @click="closeFeed">{{ $strings.ButtonCloseFeed }}</ui-btn>
+        <ui-btn v-else color="filled" class="w-full" @click="openFeed">{{ $strings.ButtonOpenFeed }}</ui-btn>
+      </template>
     </div>
-
-    <div v-show="userIsAdminOrUp" class="flex items-start pt-2 h-20">
-      <ui-btn v-if="currentFeed" color="error" class="w-full h-14" @click="closeFeed">{{ $strings.ButtonCloseFeed }}</ui-btn>
-      <ui-btn v-else color="success" class="w-full h-14" @click="openFeed">{{ $strings.ButtonOpenFeed }}</ui-btn>
-    </div>
-  </modals-fullscreen-modal>
+  </modals-modal>
 </template>
 
 <script>

@@ -4,10 +4,8 @@ class DbService {
   constructor() {}
 
   getDeviceData() {
-    return AbsDatabase.getDeviceData().then((data) => {
-      console.log('Loaded device data', JSON.stringify(data))
-      return data
-    })
+    // Never log this: it holds the access tokens of every saved server
+    return AbsDatabase.getDeviceData()
   }
 
   /**
@@ -31,10 +29,7 @@ class DbService {
   }
 
   setServerConnectionConfig(serverConnectionConfig) {
-    return AbsDatabase.setCurrentServerConnectionConfig(serverConnectionConfig).then((data) => {
-      console.log('Set server connection config', JSON.stringify(data))
-      return data
-    })
+    return AbsDatabase.setCurrentServerConnectionConfig(serverConnectionConfig)
   }
 
   removeServerConnectionConfig(serverConnectionConfigId) {
@@ -137,7 +132,7 @@ export default ({ app, store }, inject) => {
     // Clear store and redirect to login page
     await store.dispatch('user/logout')
     if (window.location.pathname !== '/connect') {
-      window.location.href = '/connect?error=refreshTokenFailed&serverConnectionConfigId=' + data.serverConnectionConfigId || ''
+      window.location.href = '/connect?error=refreshTokenFailed&serverConnectionConfigId=' + (data.serverConnectionConfigId || '')
     }
   })
 }

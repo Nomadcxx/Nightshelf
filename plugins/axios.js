@@ -98,18 +98,20 @@ export default function ({ $axios, store, $db }) {
         const refreshResult = await store.dispatch('user/refreshToken')
 
         if (refreshResult === null) {
-          console.error('[axios] Token refresh rejected (permanent) - logging out')
-          await handleRefreshFailure(store.getters['user/getServerConnectionConfigId'])
+          // The shared refresh has already logged the user out
+          processQueue(error)
           return Promise.reject(error)
         }
 
         if (refreshResult?._transientFailure) {
-          console.error('[axios] Token refresh failed (transient, status ' + refreshResult.status + '): keeping credentials')
+          console.error('[axios] Token refresh failed (transient): keeping credentials')
+          processQueue(error)
           return Promise.reject(error)
         }
 
         if (!refreshResult) {
           console.error('[axios] No new access token received')
+          processQueue(error)
           return Promise.reject(error)
         }
 

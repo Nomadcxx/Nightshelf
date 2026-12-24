@@ -1,96 +1,47 @@
 <template>
-  <div class="w-full max-w-md mx-auto z-10">
-    <div v-show="!loggedIn" class="bg-secondary/40 border border-border overflow-hidden rounded-lg px-4 py-5 w-full">
-      <!-- list of server connection configs -->
+  <div class="w-full">
+    <div v-show="!loggedIn">
       <template v-if="!showForm">
-        <div v-for="config in serverConnectionConfigs" :key="config.id" class="border-b border-border py-4">
-          <div class="flex items-center my-1 relative space-x-2" @click="connectToServer(config)">
-            <div class="grow inline-flex items-center overflow-hidden">
-              <p class="text-base text-fg truncate font-mono text-sm">{{ config.name }}</p>
+        <div class="ns-group">
+          <div v-for="config in serverConnectionConfigs" :key="config.id">
+            <div class="flex items-center pr-2">
+              <button type="button" class="ns-row ns-press min-w-0 !min-h-[72px]" @click="connectToServer(config)"><ui-icon name="dns" /><span class="min-w-0 break-words font-bold">{{ config.name }}</span></button>
+              <ui-icon-btn icon="edit" borderless :aria-label="`${$strings.ButtonEdit} ${config.name}`" @click="editServerConfig(config)" />
+              <ui-icon-btn icon="delete" borderless :aria-label="`${$strings.ButtonDelete} ${config.name}`" @click="removeServerConfigClick(config)" />
             </div>
-            <div class="h-full w-6 flex items-center" @click.stop="editServerConfig(config)">
-              <ui-ph-icon name="more_vert" :size="22" class="text-fg-muted" />
-            </div>
-            <div class="h-full w-6 flex items-center" @click.stop="removeServerConfigClick(config)">
-              <ui-ph-icon name="delete" :size="20" class="text-fg-muted" />
-            </div>
-          </div>
-          <!-- warning message if server connection config is using an old user id -->
-          <div v-if="!checkIdUuid(config.userId)" class="flex flex-nowrap justify-between items-center space-x-4 pt-4">
-            <p class="text-xs text-warning">{{ $strings.MessageOldServerConnectionWarning }}</p>
-            <ui-btn class="text-xs whitespace-nowrap" :padding-x="2" :padding-y="1" @click="showOldUserIdWarningDialog">{{ $strings.LabelMoreInfo }}</ui-btn>
-          </div>
-          <!-- warning message if server connection config is using an old auth method -->
-          <div v-if="config.version && checkIsUsingOldAuth(config)" class="flex flex-nowrap justify-between items-center space-x-4 pt-4">
-            <p class="text-xs text-warning">{{ $strings.MessageOldServerAuthWarning }}</p>
-            <ui-btn class="text-xs whitespace-nowrap" :padding-x="2" :padding-y="1" @click="showOldAuthWarningDialog">{{ $strings.LabelMoreInfo }}</ui-btn>
+            <div v-if="!checkIdUuid(config.userId)" class="flex items-center gap-2 pl-5 pr-2 pb-2"><p class="flex-1 text-warning">{{ $strings.MessageOldServerConnectionWarning }}</p><ui-btn color="text" class="!px-3" @click="showOldUserIdWarningDialog">{{ $strings.LabelMoreInfo }}</ui-btn></div>
+            <div v-if="config.version && checkIsUsingOldAuth(config)" class="flex items-center gap-2 pl-5 pr-2 pb-2"><p class="flex-1 text-warning">{{ $strings.MessageOldServerAuthWarning }}</p><ui-btn color="text" class="!px-3" @click="showOldAuthWarningDialog">{{ $strings.LabelMoreInfo }}</ui-btn></div>
           </div>
         </div>
-        <div class="my-1 py-4 w-full">
-          <ui-btn class="w-full" @click="newServerConfigClick">{{ $strings.ButtonAddNewServer }}</ui-btn>
-        </div>
+        <ui-btn color="filled" class="w-full mt-4 !min-h-[64px] text-lg" @click="newServerConfigClick"><ui-icon name="add" :size="26" />{{ $strings.ButtonAddNewServer }}</ui-btn>
       </template>
-      <!-- form to add a new server connection config -->
-      <div v-else class="w-full">
-        <!-- server address input -->
-        <form v-if="!showAuth" @submit.prevent="submit(false)" novalidate class="w-full">
-          <button v-if="serverConnectionConfigs.length" type="button" class="flex items-center mb-4 text-fg-muted" @click="showServerList">
-            <ui-ph-icon name="arrow_back" :size="22" />
-          </button>
-          <p class="font-mono text-xxs uppercase tracking-widest text-success mb-2">host</p>
-          <ui-text-input variant="prompt" v-model="serverConfig.address" :disabled="processing || !networkConnected || !!serverConfig.id" placeholder="http://55.55.55.55:13378" type="url" class="w-full" :autofocus="true" />
-          <div class="flex justify-end items-center mt-6">
-            <ui-btn :disabled="processing || !networkConnected" type="submit" :padding-x="3" class="h-10">{{ networkConnected ? $strings.ButtonSubmit : $strings.MessageNoNetworkConnection }}</ui-btn>
-          </div>
+
+      <form v-else-if="!showAuth" novalidate class="grid gap-4" @submit.prevent="submit(false)">
+        <ui-text-input-with-label v-model="serverConfig.address" :label="$strings.LabelServerAddress" :disabled="processing || !networkConnected || !!serverConfig.id" placeholder="https://books.example.com" type="url" autofocus />
+        <ui-btn color="filled" type="submit" class="w-full !min-h-[64px] text-lg" :loading="processing" :disabled="!networkConnected">{{ networkConnected ? $strings.ButtonSubmit : $strings.MessageNoNetworkConnection }}</ui-btn>
+        <ui-btn v-if="serverConnectionConfigs.length" color="text" @click="showServerList">{{ $strings.ButtonCancel }}</ui-btn>
+      </form>
+
+      <div v-else class="grid gap-4">
+        <div class="flex items-center gap-2">
+          <p class="flex-1 min-w-0 truncate font-bold">{{ serverConfig.address }}</p>
+          <ui-icon-btn v-if="!serverConfig.id" icon="edit" borderless :aria-label="`${$strings.ButtonEdit}: ${$strings.LabelServerAddress}`" @click="editServerAddress" />
+          <ui-icon-btn v-else icon="delete" borderless :aria-label="`${$strings.ButtonDelete} ${serverConfig.address}`" @click="removeServerConfigClick(serverConfig)" />
+        </div>
+        <form v-if="isLocalAuthEnabled" class="grid gap-4" @submit.prevent="submitAuth">
+          <ui-text-input-with-label v-model="serverConfig.username" :label="$strings.LabelUsername" :disabled="processing" />
+          <ui-text-input-with-label v-model="password" type="password" :label="$strings.LabelPassword" :disabled="processing" />
+          <ui-btn color="filled" type="submit" class="w-full !min-h-[64px] text-lg" :loading="processing" :disabled="!networkConnected">{{ networkConnected ? $strings.ButtonSubmit : $strings.MessageNoNetworkConnection }}</ui-btn>
         </form>
-        <!-- username/password and auth methods -->
-        <template v-else>
-          <button v-if="serverConfig.id" type="button" class="flex items-center mb-4 text-fg-muted" @click="showServerList">
-            <ui-ph-icon name="arrow_back" :size="22" />
-          </button>
-
-          <div class="flex items-center">
-            <p class="text-fg-muted font-mono text-xs truncate">{{ serverConfig.address }}</p>
-            <div class="flex-grow" />
-            <button v-if="!serverConfig.id" type="button" class="text-fg-muted" @click="editServerAddress">
-              <ui-ph-icon name="edit" :size="18" />
-            </button>
-          </div>
-          <div class="w-full h-px bg-border my-3" />
-          <form v-if="isLocalAuthEnabled" @submit.prevent="submitAuth" class="pt-1">
-            <p class="font-mono text-xxs uppercase tracking-widest text-success mb-2">user</p>
-            <ui-text-input variant="prompt" v-model="serverConfig.username" :disabled="processing" :placeholder="$strings.LabelUsername" class="w-full mb-3" />
-            <p class="font-mono text-xxs uppercase tracking-widest text-fg-muted mb-2">pass</p>
-            <ui-text-input variant="prompt" v-model="password" type="password" :disabled="processing" :placeholder="$strings.LabelPassword" class="w-full mb-2" :autofocus="false" />
-
-            <div class="flex items-center pt-2">
-              <ui-icon-btn v-if="serverConfig.id" bg-color="error" icon="delete" type="button" @click="removeServerConfigClick(serverConfig)" />
-              <div class="flex-grow" />
-              <ui-btn :disabled="processing || !networkConnected" type="submit" class="mt-1 h-10">{{ networkConnected ? $strings.ButtonSubmit : $strings.MessageNoNetworkConnection }}</ui-btn>
-            </div>
-          </form>
-          <div v-if="isLocalAuthEnabled && isOpenIDAuthEnabled" class="w-full h-px bg-border my-4" />
-          <ui-btn v-if="isOpenIDAuthEnabled" :disabled="processing" class="h-10 w-full" @click="clickLoginWithOpenId">{{ oauth.buttonText }}</ui-btn>
-        </template>
+        <ui-btn v-if="isOpenIDAuthEnabled" :disabled="processing" class="w-full" @click="clickLoginWithOpenId">{{ oauth.buttonText }}</ui-btn>
+        <ui-btn v-if="serverConfig.id" color="text" @click="showServerList">{{ $strings.ButtonCancel }}</ui-btn>
       </div>
 
-      <!-- auth error message -->
-      <div v-show="error" class="w-full rounded-lg border border-error/50 py-3 px-2 flex items-center mt-4 gap-2">
-        <ui-status-dot tone="offline" :size="8" />
-        <p class="text-error text-sm">{{ error }}</p>
-      </div>
+      <p v-if="error" role="alert" class="mt-4 flex gap-3 rounded-2xl p-4 bg-error-container text-on-error-container"><ui-icon name="error" :size="24" /><span class="min-w-0 break-words">{{ error }}</span></p>
     </div>
 
-    <div :class="processing ? 'opacity-100' : 'opacity-0 pointer-events-none'" class="fixed w-full h-full top-0 left-0 bg-black/75 flex items-center justify-center z-30 transition-opacity duration-500">
-      <div>
-        <svg class="animate-spin w-16 h-16" viewBox="0 0 24 24">
-          <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
-        </svg>
-      </div>
-    </div>
-
-    <p v-if="!serverConnectionConfigs.length" class="mt-2 text-center text-error" v-html="$strings.MessageAudiobookshelfServerRequired" />
-
+    <div v-if="processing" class="fixed inset-0 bg-black/60 flex items-center justify-center z-30"><ui-loading-indicator /></div>
+    <p v-if="!serverConnectionConfigs.length" class="mt-5 text-on-surface-variant" v-html="$strings.MessageAudiobookshelfServerRequired" />
     <modals-custom-headers-modal v-model="showAddCustomHeaders" :custom-headers.sync="serverConfig.customHeaders" />
   </div>
 </template>

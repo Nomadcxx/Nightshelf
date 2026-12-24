@@ -4,6 +4,8 @@
 @import './absicons.css';
 @import './transitions.css';
 @import './motion.css';
+@import './controls.css';
+@import './cards.css';
 
 * {
   -webkit-touch-callout: none;
@@ -18,28 +20,29 @@ textarea {
   user-select: auto;
 }
 
+body {
+  color: rgb(var(--md-on-surface));
+}
+
 .layout-wrapper {
-  height: calc(100vh - env(safe-area-inset-top));
-  min-height: calc(100vh - env(safe-area-inset-top));
-  max-height: calc(100vh - env(safe-area-inset-top));
-  margin-top: env(safe-area-inset-top);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  /* Sits behind a transparent status bar, in the colour of the screen below it. */
+  border-top: env(safe-area-inset-top) solid rgb(var(--md-surface));
 }
 
 #content {
-  height: calc(100% - 64px);
-  min-height: calc(100% - 64px);
-  max-height: calc(100% - 64px);
-}
-
-#content.playerOpen {
-  height: calc(100% - 144px);
-  min-height: calc(100% - 144px);
-  max-height: calc(100% - 144px);
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 #bookshelf {
-  height: calc(100% - 48px);
-  min-height: calc(100% - 48px);
+  min-height: 100%;
 }
 
 .box-shadow-sm {
@@ -63,61 +66,11 @@ textarea {
 }
 
 .box-shadow-progressbar {
-  box-shadow: 0 -1px 3px rgb(var(--color-bg) / 0.75);
+  box-shadow: 0 -1px 3px rgb(var(--md-surface) / 0.75);
 }
 
 .shadow-height {
   height: calc(100% - 4px);
-}
-
-.bookshelfRow {
-  background-color: rgb(var(--color-secondary));
-  border-bottom: 1px solid rgb(var(--color-border) / 0.55);
-}
-
-.bookshelfDivider {
-  background-color: rgb(var(--color-secondary));
-  border-top: 1px solid rgb(var(--color-border) / 0.8);
-  border-bottom: 1px solid rgb(var(--color-bg) / 0.8);
-  box-shadow: 0 5px 8px rgb(var(--color-bg) / 0.35);
-}
-
-.altBookshelfDivider {
-  background-color: rgb(var(--color-secondary));
-  border-top: 1px solid rgb(var(--color-border) / 0.8);
-  box-shadow: 0 5px 8px rgb(var(--color-bg) / 0.35);
-}
-
-/*
-Bookshelf Label
-*/
-.categoryPlacard {
-  letter-spacing: 1px;
-}
-
-.shinyBlack {
-  background-color: rgb(var(--color-secondary));
-  border-color: rgb(var(--color-border));
-  border-style: solid;
-  color: rgb(var(--color-fg));
-}
-
-.altBookshelfLabel {
-  background-color: rgb(var(--color-secondary));
-  border-color: rgb(var(--color-border));
-  border-style: solid;
-  color: rgb(var(--color-fg));
-}
-
-.cover-bg {
-  width: calc(100% + 40px);
-  height: calc(100% + 40px);
-  top: -20px;
-  left: -20px;
-  background-size: 100% 100%;
-  background-position: center;
-  opacity: 1;
-  filter: blur(20px);
 }
 
 .episode-subtitle {
@@ -148,25 +101,3 @@ Bookshelf Label
   -webkit-line-clamp: 4;
 }
 
-.tracksTable {
-  border-collapse: collapse;
-  width: 100%;
-  border: 1px solid rgb(var(--color-secondary));
-}
-
-.tracksTable tr:nth-child(even) {
-  background-color: rgb(var(--color-secondary));
-}
-
-.tracksTable tr {
-  background-color: rgb(var(--color-bg));
-}
-
-.tracksTable td {
-  padding: 8px 8px;
-}
-
-.tracksTable th {
-  padding: 4px 8px;
-  font-size: 0.75rem;
-}

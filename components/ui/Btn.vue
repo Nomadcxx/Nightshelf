@@ -1,96 +1,30 @@
 <template>
-  <nuxt-link v-if="to" :to="to" class="btn outline-none rounded-md shadow-md relative border border-border text-center" :disabled="disabled || loading" :class="classList">
-    <slot />
-    <div v-if="loading" class="text-fg absolute top-0 left-0 w-full h-full flex items-center justify-center">
-      <svg class="animate-spin" style="width: 24px; height: 24px" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
-      </svg>
-    </div>
-  </nuxt-link>
-  <button v-else class="btn outline-none rounded-md shadow-md relative border border-border" :disabled="disabled || loading" :type="type" :class="classList" @mousedown.prevent @click="click">
-    <slot />
-    <div v-if="loading" class="text-fg absolute top-0 left-0 w-full h-full flex items-center justify-center">
-      <svg class="animate-spin" style="width: 24px; height: 24px" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
-      </svg>
-    </div>
-  </button>
+  <component :is="to ? 'nuxt-link' : 'button'" class="btn ns-press" :class="classList" :to="to || null" :type="to ? null : type" :disabled="disabled || loading" :aria-busy="loading ? 'true' : null" @click="$emit('click', $event)">
+    <widgets-spinner-icon v-if="loading" />
+    <slot v-else />
+  </component>
 </template>
 
 <script>
+const LOOKS = { success: 'btn-filled', filled: 'btn-filled', error: 'btn-error', text: 'btn-text' }
+
 export default {
   props: {
     to: String,
-    color: {
-      type: String,
-      default: 'primary'
-    },
+    /** 'success' or 'filled' for the main action, 'error', 'text'; anything else is tonal. */
+    color: String,
     type: {
       type: String,
-      default: ''
+      default: 'button'
     },
-    paddingX: Number,
-    paddingY: Number,
     small: Boolean,
     loading: Boolean,
     disabled: Boolean
   },
-  data() {
-    return {}
-  },
   computed: {
     classList() {
-      var list = []
-      if (this.loading) list.push('text-opacity-0')
-      if (this.color === 'success') {
-        list.push('text-fg')
-      }
-      list.push(`bg-${this.color}`)
-      if (this.small) {
-        list.push('text-sm')
-        if (this.paddingX === undefined) list.push('px-4')
-        if (this.paddingY === undefined) list.push('py-1')
-      } else {
-        if (this.paddingX === undefined) list.push('px-8')
-        if (this.paddingY === undefined) list.push('py-2')
-      }
-      if (this.paddingX !== undefined) {
-        list.push(`px-${this.paddingX}`)
-      }
-      if (this.paddingY !== undefined) {
-        list.push(`py-${this.paddingY}`)
-      }
-      if (this.disabled) {
-        list.push('cursor-not-allowed')
-      }
-      return list
+      return [LOOKS[this.color], { 'btn-small': this.small }]
     }
-  },
-  methods: {
-    click(e) {
-      this.$emit('click', e)
-    }
-  },
-  mounted() {}
+  }
 }
 </script>
-
-<style>
-.btn::before {
-  content: '';
-  position: absolute;
-  border-radius: 6px;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgb(var(--color-fg) / 0);
-  transition: background-color 0.1s ease-in-out;
-}
-.btn:hover:not(:disabled)::before {
-  background-color: rgb(var(--color-fg) / 0.1);
-}
-button:disabled::before {
-  background-color: rgba(0, 0, 0, 0.2);
-}
-</style>

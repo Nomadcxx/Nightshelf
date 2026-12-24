@@ -1,20 +1,22 @@
 <template>
-  <nuxt-link :to="`/bookshelf/library?filter=authors.${$encode(authorId)}`" ref="wrapper" :class="`rounded-${rounded}`" class="w-full h-full bg-primary overflow-hidden">
+  <nuxt-link :to="`/bookshelf/library?filter=authors.${$encode(authorId)}`" ref="wrapper" :aria-label="author.name" :class="`rounded-${rounded}`" class="w-full h-full bg-surface-container-high overflow-hidden">
     <!-- No portrait. Upstream drew a figure SVG at 140% with -20% margins, so
          it overflowed the card as a large pale blob. A monogram on the theme's
          own card surface reads as deliberate at every size the grid uses, and
          it distinguishes one author from the next, which the figure did not. -->
-    <div v-if="!imagePath" class="ns-author-placeholder w-full h-full flex items-center justify-center bg-secondary">
-      <span class="ns-author-monogram font-mono text-fg-muted" aria-hidden="true">{{ monogram }}</span>
+    <div v-if="!imagePath" class="ns-author-placeholder w-full h-full flex items-center justify-center" :style="monogramColors">
+      <span class="ns-author-monogram font-bold" aria-hidden="true">{{ monogram }}</span>
     </div>
     <div v-else class="w-full h-full relative">
-      <div v-if="showCoverBg" class="cover-bg absolute" :style="{ backgroundImage: `url(${imgSrc})` }" />
-      <img ref="img" :src="imgSrc" @load="imageLoaded" class="absolute top-0 left-0 h-full w-full" :class="coverContain ? 'object-contain' : 'object-cover'" />
+      <img ref="img" :src="imgSrc" @load="imageLoaded" class="absolute top-0 left-0 h-full w-full object-cover" alt="" />
     </div>
   </nuxt-link>
 </template>
 
 <script>
+import { fieldFor } from '@/utils/placeholderCover'
+import { tone } from '@/utils/themes'
+
 export default {
   props: {
     author: {
@@ -50,6 +52,11 @@ export default {
       const first = parts[0][0]
       const last = parts.length > 1 ? parts[parts.length - 1][0] : ''
       return (first + last).toUpperCase()
+    },
+    /** The colours drawn covers use, so a wall of initials tells one author from the next. */
+    monogramColors() {
+      const field = fieldFor(this._author.name || '')
+      return { backgroundColor: `rgb(${tone(field, 0.34, 0.09).join(' ')})`, color: `rgb(${tone(field, 0.88, 0.07).join(' ')})` }
     },
     imagePath() {
       return this._author.imagePath
@@ -102,6 +109,6 @@ export default {
 
 .ns-author-monogram {
   font-size: clamp(1.25rem, 28cqw, 3.5rem);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
 }
 </style>

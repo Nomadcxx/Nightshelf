@@ -25,6 +25,7 @@ import com.audiobookshelf.app.plugins.AbsDatabase
 import com.audiobookshelf.app.plugins.AbsDownloader
 import com.audiobookshelf.app.plugins.AbsFileSystem
 import com.audiobookshelf.app.plugins.AbsLogger
+import com.audiobookshelf.app.plugins.AbsSystemBars
 import com.getcapacitor.BridgeActivity
 
 
@@ -53,6 +54,7 @@ class MainActivity : BridgeActivity() {
     registerPlugin(AbsFileSystem::class.java)
     registerPlugin(AbsDatabase::class.java)
     registerPlugin(AbsLogger::class.java)
+    registerPlugin(AbsSystemBars::class.java)
 
     // Must run before super.onCreate. The splash theme was declared but never
     // installed, so `postSplashScreenTheme` never took effect: on Android 12+

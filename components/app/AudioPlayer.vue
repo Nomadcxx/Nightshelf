@@ -1,166 +1,103 @@
 <template>
-  <div v-if="playbackSession" id="streamContainer" class="fixed top-0 left-0 layout-wrapper right-0 z-50 pointer-events-none" :class="{ fullscreen: showFullscreen, 'ios-player': $platform === 'ios', 'web-player': $platform === 'web' }">
-    <div v-if="showFullscreen" class="w-full h-full z-10 absolute top-0 left-0 pointer-events-auto terminal-player-bg">
-      <div class="nightglass-player-accent-rail absolute pointer-events-none" aria-hidden="true" />
+  <div v-if="playbackSession" :style="fieldVars">
+    <div v-show="showMini" class="ns-mini" @touchstart.passive="touchstart" @touchend.passive="touchend">
+      <button type="button" class="ns-mini__open" :aria-label="`${$strings.LabelOpenPlayer}: ${mediaTitle}`" @click="expandToFullscreen">
+        <img :src="coverSrc" alt="" />
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-bold">{{ mediaTitle }}</span>
+          <span class="flex items-center gap-2 text-sm">
+            <ui-wave :progress="bookFraction" :width="88" class="flex-none" />
+            <span v-if="sleepTimerRunning" class="flex items-center gap-1 truncate"><ui-icon name="bedtime" fill :size="16" />{{ $getString('LabelMinutesShort', [Math.ceil(sleepTimeRemaining / 60)]) }}</span>
+            <span v-else class="truncate">{{ $getString('LabelTimeLeft', [bookTimeLeft]) }}</span>
+          </span>
+        </span>
+      </button>
+      <button type="button" class="ns-mini__play ns-press" :disabled="showLoadingState" :aria-label="isPlaying ? $strings.ButtonPause : $strings.ButtonPlay" @click="playPauseClick">
+        <widgets-spinner-icon v-if="showLoadingState || seekLoading" />
+        <ui-icon v-else :name="isPlaying ? 'pause' : 'play_arrow'" fill :size="32" />
+      </button>
+    </div>
 
-      <section class="nightglass-full-header absolute z-20 flex items-center pointer-events-auto">
-        <button type="button" :aria-label="$strings.ButtonCollapsePlayer" class="nightglass-full-header__control h-12 w-12 flex items-center justify-center text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="collapseFullscreen">
-          <ui-ph-icon name="keyboard_arrow_down" :size="34" />
+    <transition name="ns-player">
+      <section v-if="showFullscreen" ref="player" class="ns-player" :style="fieldVars" role="dialog" aria-modal="true" :aria-label="mediaTitle" @touchstart.passive="touchstart" @touchend.passive="touchend">
+        <header class="flex items-center justify-between px-2 h-16 flex-none">
+          <ui-icon-btn icon="keyboard_arrow_down" borderless :aria-label="$strings.ButtonCollapsePlayer" @click="collapseFullscreen" />
+          <button v-if="syncStatus === $constants.SyncStatus.FAILED" type="button" class="flex items-center gap-2 min-h-12 px-3 text-sm font-semibold text-error" @click="showSyncsFailedDialog"><ui-icon name="cloud_off" :size="24" />{{ $strings.HeaderProgressSyncFailed }}</button>
+          <ui-icon-btn icon="more_vert" borderless :aria-label="$strings.ButtonMoreOptions" @click="showMoreMenuDialog = true" />
+        </header>
+
+        <div v-if="sleepTimerRunning" class="ns-player__countdown">
+          <p class="ns-player__minutes" aria-hidden="true">{{ countdown.value }}</p>
+          <p class="ns-title text-3xl" style="max-width: 15rem">{{ countdown.label }}</p>
+          <p class="sr-only" role="status">{{ countdown.value }} {{ countdown.label }}</p>
+          <div class="flex flex-wrap items-center gap-2 mt-5">
+            <button type="button" class="btn ns-press !bg-surface-container-highest !text-on-surface" @click="$emit('extendSleepTimer')"><ui-icon name="add" :size="24" />{{ $strings.ButtonTenMoreMinutes }}</button>
+            <ui-btn color="text" @click="$emit('cancelSleepTimer')">{{ $strings.ButtonCancel }}</ui-btn>
+          </div>
+        </div>
+        <button v-else type="button" class="ns-player__cover" :aria-label="mediaTitle" @click="openItem">
+          <img :src="fullCoverSrc" alt="" :style="{ aspectRatio: 1 / bookCoverAspectRatio }" />
         </button>
-        <p class="nightglass-full-header__status absolute left-16 right-28 mx-auto text-center font-mono uppercase tracking-[0.22em] text-success" style="font-size: 10px">
-          {{ isDirectPlayMethod ? $strings.LabelPlaybackDirect : isLocalPlayMethod ? $strings.LabelPlaybackLocal : $strings.LabelPlaybackTranscode }}
-        </p>
-        <div class="ml-auto flex items-center gap-1">
-          <button type="button" :aria-label="$strings.ButtonMoreOptions" class="nightglass-full-header__control h-12 w-12 flex items-center justify-center text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="showMoreMenuDialog = true">
-            <ui-ph-icon name="more_vert" :size="26" />
-          </button>
+
+        <ui-edge-wave
+          class="ns-player__wave flex-none"
+          seekable
+          :value="waveTime - waveStart"
+          :max="waveDuration"
+          :playing="isPlaying && !showLoadingState && !seekLoading"
+          :disabled="playerSettings.lockUi || showLoadingState"
+          :label="onChapter ? $strings.LabelPositionInChapter : $strings.LabelPositionInBook"
+          :value-text="$secondsToTimestamp(waveTime - waveStart)"
+          @preview="previewSeek"
+          @seek="(time) => seek(time + waveStart)"
+        />
+
+        <div class="ns-player__deck" :style="deckVars">
+          <div class="flex justify-between px-6 font-semibold tabular-nums text-[0.9375rem]">
+            <span>{{ elapsedPretty }}</span>
+            <span>{{ $getString('LabelTimeLeft', [$secondsToTimestamp(waveTimeLeft)]) }}</span>
+          </div>
+
+          <div class="flex items-start gap-1 pl-6 pr-3 mt-2">
+            <div class="min-w-0 flex-1">
+              <h1 class="ns-title ns-player__title line-clamp-2">{{ currentChapterTitle || mediaTitle }}</h1>
+              <p class="mt-1.5 font-semibold text-on-surface-variant line-clamp-2">{{ subtitle }}</p>
+            </div>
+            <template v-if="chapters.length > 1 && !playerSettings.lockUi">
+              <ui-icon-btn icon="skip_previous" borderless :aria-label="$strings.ButtonPreviousChapter" @click="jumpChapterStart" />
+              <ui-icon-btn icon="skip_next" borderless :disabled="!nextChapter" :aria-label="$strings.ButtonNextChapter" @click="jumpNextChapter" />
+            </template>
+          </div>
+
+          <div class="flex-1" style="min-height: 12px" />
+
+          <app-playback-deck class="px-4" height="var(--ns-deck-height)" :playing="isPlaying" :loading="showLoadingState || seekLoading" :jump-disabled="playerSettings.lockUi" @back="jumpBackwards" @forward="jumpForward" @toggle="playPauseClick" />
+
+          <div class="ns-player__tools">
+            <button v-if="playerSettings.lockUi" type="button" class="ns-press col-span-4" @click="clickMenuAction('lock')"><ui-icon name="lock_open" :size="24" />{{ $strings.ButtonUnlockControls }}</button>
+            <template v-else>
+              <button type="button" class="ns-press" @click="$emit('selectPlaybackSpeed')"><ui-icon name="speed" :size="24" />{{ $getString('LabelSpeedValue', [currentPlaybackRate]) }}</button>
+              <button type="button" class="ns-press" @click="$emit('showSleepTimer')"><ui-icon name="bedtime" :fill="sleepTimerRunning" :size="24" />{{ $strings.LabelSleepTimer }}</button>
+              <button v-if="serverLibraryItemId && !isPodcast" type="button" class="ns-press" @click="$emit('showBookmarks')"><ui-icon name="bookmark" :fill="!!bookmarks.length" :size="24" />{{ $strings.ButtonBookmark }}</button>
+              <button v-if="chapters.length" type="button" class="ns-press" @click="showChapterModal = true"><ui-icon name="format_list_bulleted" :size="24" />{{ $strings.LabelChapters }}</button>
+            </template>
+          </div>
         </div>
       </section>
-    </div>
-
-    <div v-if="playerSettings.useChapterTrack && playerSettings.useTotalTrack && showFullscreen" class="absolute total-track w-full z-30 px-6">
-      <div class="flex items-center gap-2 font-mono text-fg" style="font-size: 0.75rem">
-        <span class="text-chrome">[</span>
-        <p>{{ currentTimePretty }}</p>
-        <div class="flex-grow" />
-        <p>{{ totalTimeRemainingPretty }}</p>
-        <span class="text-chrome">]</span>
-      </div>
-      <div class="w-full mt-1">
-        <div class="h-4 w-full relative">
-          <ui-synthwave-progress :progress="totalTrackProgress" :buffered="totalTrackBufferedProgress" :playing="isProgressAnimating" variant="full" />
-        </div>
-      </div>
-    </div>
-
-    <div v-if="showFullscreen" class="cover-wrapper terminal-cover absolute z-30 pointer-events-auto" @click="clickContainer">
-      <div class="w-full h-full flex justify-center">
-        <covers-book-cover v-if="libraryItem || localLibraryItemCoverSrc" ref="cover" :library-item="libraryItem" :download-cover="localLibraryItemCoverSrc" :width="bookCoverWidth" :book-cover-aspect-ratio="bookCoverAspectRatio" raw />
-      </div>
-
-      <div v-if="syncStatus === $constants.SyncStatus.FAILED" class="absolute top-0 left-0 w-full h-full flex items-center justify-center z-30" @click.stop="showSyncsFailedDialog">
-        <ui-ph-icon name="error" :size="32" class="text-error" />
-      </div>
-    </div>
-
-    <div v-if="showFullscreen" class="title-author-texts terminal-title-panel absolute z-30 left-0 right-0 overflow-hidden" @click="clickTitleAndAuthor">
-      <div ref="titlewrapper" class="overflow-hidden relative">
-        <p class="title-text whitespace-nowrap"></p>
-      </div>
-      <p class="author-text text-fg text-opacity-75 truncate font-mono" :class="{ 'text-xxs uppercase tracking-widest': showFullscreen }">{{ authorName }}</p>
-    </div>
-
-    <div v-if="showFullscreen" id="playerContent" class="playerContainer w-full z-20 absolute bottom-0 left-0 right-0 p-2 pointer-events-auto transition-all" @click="clickContainer">
-      <div v-if="showFullscreen" class="absolute bottom-4 left-0 right-0 w-full pb-4 pt-2 mx-auto px-6" style="max-width: 414px">
-        <div class="nightglass-player-actions flex items-center justify-between pointer-events-auto">
-          <svg class="nightglass-player-actions__notch" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M18 1 H163 C175 1 176 22 200 22 C224 22 225 1 237 1 H382" />
-          </svg>
-          <button v-if="!isPodcast && serverLibraryItemId && socketConnected" type="button" :aria-label="$strings.LabelYourBookmarks" class="h-12 w-12 flex items-center justify-center text-fg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click.stop="$emit('showBookmarks')">
-            <ui-ph-icon name="bookmark" :size="28" :weight="bookmarks.length ? 'fill' : 'regular'" />
-          </button>
-          <span v-else class="inline-block h-12 w-12" style="opacity: 0" aria-hidden="true" />
-
-          <button type="button" :aria-label="$strings.LabelPlaybackSpeed" class="h-12 min-w-12 px-2 font-mono text-fg-muted tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" style="font-size: 1.15rem" @click.stop="$emit('selectPlaybackSpeed')">{{ currentPlaybackRate }}x</button>
-          <button v-if="!sleepTimerRunning" type="button" :aria-label="$strings.LabelSleepTimer" class="h-12 w-12 flex items-center justify-center text-fg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click.stop="$emit('showSleepTimer')">
-            <ui-ph-icon name="moon" :size="26" />
-          </button>
-          <button v-else type="button" :aria-label="$strings.LabelSleepTimer" class="h-12 min-w-12 px-2 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click.stop="$emit('showSleepTimer')">
-            <p class="text-sm font-mono text-success">{{ sleepTimeRemainingPretty }}</p>
-          </button>
-
-          <button type="button" :aria-label="$strings.LabelChapters" class="h-12 w-12 flex items-center justify-center text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="chapters.length ? 'text-opacity-75' : 'text-opacity-10'" @click.stop="clickChaptersBtn">
-            <ui-ph-icon name="format_list_bulleted" :size="28" />
-          </button>
-        </div>
-      </div>
-      <div id="playerControls" class="absolute right-0 bottom-0 mx-auto" style="max-width: 414px">
-        <div class="flex items-center max-w-full" :class="playerSettings.lockUi ? 'justify-center' : 'justify-between'">
-          <ui-icon-btn v-show="showFullscreen && !playerSettings.lockUi" class="next-icon text-fg cursor-pointer" :class="showLoadingState ? 'text-opacity-10' : 'text-opacity-75'" icon="skip_previous" :aria-label="$strings.ButtonPreviousChapter" large borderless @click="jumpChapterStart" />
-          <div v-show="!playerSettings.lockUi" class="jump-icon min-h-12 min-w-12 text-fg cursor-pointer flex flex-col items-center justify-center" :class="showLoadingState ? 'text-opacity-10' : 'text-opacity-75'" @click.stop="jumpBackwards">
-            <ui-ph-icon name="replay" :size="showFullscreen ? 32 : 24" />
-            <span v-if="showFullscreen" class="jump-label text-[10px] font-mono uppercase tracking-wider leading-tight">{{ jumpBackwardsLabel }}</span>
-          </div>
-          <ui-icon-btn
-            class="play-btn cursor-pointer text-success mx-4 relative overflow-hidden terminal-play-btn"
-            :class="{ 'animate-spin': seekLoading }"
-            :icon="seekLoading ? 'autorenew' : !isPlaying ? 'play_arrow' : 'pause'"
-            :loading="showLoadingState"
-            borderless
-            @click="playPauseClick"
-          />
-          <div v-show="!playerSettings.lockUi" class="jump-icon min-h-12 min-w-12 text-fg cursor-pointer flex flex-col items-center justify-center" :class="showLoadingState ? 'text-opacity-10' : 'text-opacity-75'" @click.stop="jumpForward">
-            <ui-ph-icon name="forward_media" :size="showFullscreen ? 32 : 24" />
-            <span v-if="showFullscreen" class="jump-label text-[10px] font-mono uppercase tracking-wider leading-tight">{{ jumpForwardLabel }}</span>
-          </div>
-          <ui-icon-btn v-show="showFullscreen && !playerSettings.lockUi" class="next-icon text-fg cursor-pointer" :class="nextChapter && !showLoadingState ? 'text-opacity-75' : 'text-opacity-10'" icon="skip_next" :aria-label="$strings.ButtonNextChapter" large borderless @click="jumpNextChapter" />
-        </div>
-      </div>
-
-      <div id="playerTrack" class="absolute left-0 w-full px-6">
-        <div class="flex pointer-events-none items-center gap-1.5">
-          <span v-if="showFullscreen" class="font-mono text-chrome" style="font-size: 0.75rem">[</span>
-          <p class="font-mono text-fg" style="font-size: 0.75rem" ref="currentTimestamp">0:00</p>
-          <div class="flex-grow" />
-          <p class="font-mono text-fg" style="font-size: 0.75rem">{{ timeRemainingPretty }}</p>
-          <span v-if="showFullscreen" class="font-mono text-chrome" style="font-size: 0.75rem">]</span>
-        </div>
-        <div ref="track" class="h-4 w-full relative" :class="{ 'animate-pulse': showLoadingState }" @click.stop>
-          <ui-synthwave-progress :progress="trackProgress" :buffered="trackBufferedProgress" :playing="isProgressAnimating" :variant="showFullscreen ? 'full' : 'mini'" />
-          <div ref="trackCursor" class="h-7 w-7 absolute pointer-events-auto flex items-center justify-center" :style="{ top: '-6px', left: `${trackCursorLeft}px` }" :class="{ 'opacity-0': playerSettings.lockUi || !showFullscreen }" @touchstart="touchstartCursor">
-            <div class="synthwave-playhead pointer-events-none" />
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <section v-else class="nightglass-mini-player pointer-events-auto" :aria-label="title" @click="clickContainer">
-      <button type="button" class="nightglass-mini-player__cover" :aria-label="title" @click.stop="clickContainer">
-        <covers-book-cover v-if="libraryItem || localLibraryItemCoverSrc" :library-item="libraryItem" :download-cover="localLibraryItemCoverSrc" :width="bookCoverWidth" :book-cover-aspect-ratio="bookCoverAspectRatio" raw />
-      </button>
-
-      <button type="button" class="nightglass-mini-player__metadata min-w-0 text-left" @click.stop="clickContainer">
-        <div ref="titlewrapper" class="overflow-hidden relative">
-          <p class="title-text truncate text-sm text-fg">{{ title }}</p>
-        </div>
-        <p class="mt-0.5 truncate font-mono text-xxs uppercase tracking-wider text-fg-muted">{{ authorName }}</p>
-      </button>
-
-      <div class="nightglass-mini-player__controls" @click.stop>
-        <button type="button" :aria-label="jumpBackwardsLabel" class="h-12 w-12 flex items-center justify-center text-fg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" :disabled="showLoadingState" @click="jumpBackwards">
-          <ui-ph-icon name="replay" :size="25" />
-        </button>
-        <button type="button" :aria-label="!isPlaying ? $strings.ButtonPlay : $strings.ButtonPause" class="h-12 w-12 flex items-center justify-center border border-success/60 rounded-lg text-success bg-bg/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" :disabled="showLoadingState" @click="playPauseClick">
-          <ui-ph-icon :name="seekLoading ? 'autorenew' : !isPlaying ? 'play_arrow' : 'pause'" :size="28" />
-        </button>
-        <button type="button" :aria-label="jumpForwardLabel" class="h-12 w-12 flex items-center justify-center text-fg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" :disabled="showLoadingState" @click="jumpForward">
-          <ui-ph-icon name="forward_media" :size="25" />
-        </button>
-      </div>
-
-      <div ref="track" class="nightglass-mini-player__track" :class="{ 'animate-pulse': showLoadingState }" @click.stop>
-        <div class="flex items-center font-mono text-xxs text-fg-muted">
-          <p ref="currentTimestamp">0:00</p>
-          <div class="flex-grow" />
-          <p>{{ timeRemainingPretty }}</p>
-        </div>
-        <div class="h-4 w-full">
-          <ui-synthwave-progress :progress="trackProgress" :buffered="trackBufferedProgress" :playing="isProgressAnimating" variant="mini" />
-        </div>
-      </div>
-    </section>
+    </transition>
 
     <modals-chapters-modal v-model="showChapterModal" :current-chapter="currentChapter" :chapters="chapters" :playback-rate="currentPlaybackRate" @select="selectChapter" />
-    <modals-dialog v-model="showMoreMenuDialog" :items="menuItems" width="80vw" @action="clickMenuAction" />
+    <modals-dialog v-model="showMoreMenuDialog" :title="mediaTitle" :items="menuItems" @action="clickMenuAction" />
   </div>
 </template>
 
 <script>
+import { shortTitle } from '@/utils/bookTitle'
 import { Capacitor } from '@capacitor/core'
-import { AbsAudioPlayer } from '@/plugins/capacitor'
 import { Dialog } from '@capacitor/dialog'
-import WrappingMarquee from '@/assets/WrappingMarquee.js'
-import jumpLabelMixin from '@/mixins/jumpLabel'
+import { AbsAudioPlayer } from '@/plugins/capacitor'
+import coverColors from '@/mixins/coverColors'
+import { chapterAt, prettyDuration } from '@/utils/duration'
 
 export default {
   props: {
@@ -172,174 +109,83 @@ export default {
     sleepTimeRemaining: Number,
     serverLibraryItemId: String
   },
-  mixins: [jumpLabelMixin],
+  mixins: [coverColors],
   data() {
     return {
-      windowHeight: 0,
-      windowWidth: 0,
       playbackSession: null,
       showChapterModal: false,
       showFullscreen: false,
+      showMoreMenuDialog: false,
       totalDuration: 0,
       currentPlaybackRate: 1,
       currentTime: 0,
-      bufferedTime: 0,
-      playInterval: null,
-      trackWidth: 0,
+      // Where the handle is being dragged to, before it is let go.
+      previewTime: null,
       isPlaying: false,
-      isEnded: false,
-      volume: 0.5,
-      readyTrackWidth: 0,
-      readyProgress: 0,
-      trackProgress: 0,
-      bufferedProgress: 0,
-      totalTrackProgress: 0,
-      totalBufferedProgress: 0,
-      totalReadyProgress: 0,
-      seekedTime: 0,
       seekLoading: false,
-      touchStartY: 0,
-      touchStartTime: 0,
-      playerSettings: {
-        useChapterTrack: false,
-        useTotalTrack: true,
-        scaleElapsedTimeBySpeed: true,
-        lockUi: false
-      },
       isLoading: false,
       isCheckingServerProgress: false,
-      isDraggingCursor: false,
-      draggingTouchStartX: 0,
-      draggingTouchStartTime: 0,
-      draggingCurrentTime: 0,
       syncStatus: 0,
-      showMoreMenuDialog: false,
-      titleMarquee: null,
-      isRefreshingUI: false
+      playerSettings: {
+        useChapterTrack: true,
+        scaleElapsedTimeBySpeed: true,
+        lockUi: false
+      }
     }
   },
   watch: {
     showFullscreen(val) {
-      this.updateScreenSize()
       this.$store.commit('setPlayerFullscreen', !!val)
-      document.querySelector('body').style.backgroundColor = this.showFullscreen ? 'rgb(var(--color-bg))' : ''
+      if (val) this.$nextTick(() => this.$refs.player?.querySelector('button')?.focus({ preventScroll: true }))
     },
-    bookCoverAspectRatio() {
-      this.updateScreenSize()
+    screenSchemes: {
+      immediate: true,
+      handler(schemes) {
+        this.$store.commit('globals/setScreenScheme', { owner: 'player', schemes })
+      }
     },
-    title(val) {
-      if (this.titleMarquee) this.titleMarquee.init(val)
+    miniScheme: {
+      immediate: true,
+      handler(scheme) {
+        this.$store.commit('globals/setMiniScheme', scheme)
+      }
     }
   },
   computed: {
     menuItems() {
+      const checkbox = (on) => (on ? 'check_box' : 'check_box_outline_blank')
       const items = []
-      // TODO: Implement on iOS
       if (this.$platform !== 'ios' && !this.isPodcast && this.mediaId) {
-        items.push({
-          text: this.$strings.ButtonHistory,
-          value: 'history',
-          icon: 'history'
-        })
+        items.push({ text: this.$strings.ButtonHistory, value: 'history', icon: 'history' })
       }
-
+      if (this.chapters.length) {
+        items.push({ text: this.$strings.LabelChapterTrack, value: 'chapter_track', icon: checkbox(this.playerSettings.useChapterTrack) })
+      }
       items.push(
-        ...[
-          {
-            text: this.$strings.LabelTotalTrack,
-            value: 'total_track',
-            icon: this.playerSettings.useTotalTrack ? 'check_box' : 'check_box_outline_blank'
-          },
-          {
-            text: this.$strings.LabelChapterTrack,
-            value: 'chapter_track',
-            icon: this.playerSettings.useChapterTrack ? 'check_box' : 'check_box_outline_blank'
-          },
-          {
-            text: this.$strings.LabelScaleElapsedTimeBySpeed,
-            value: 'scale_elapsed_time',
-            icon: this.playerSettings.scaleElapsedTimeBySpeed ? 'check_box' : 'check_box_outline_blank'
-          },
-          {
-            text: this.playerSettings.lockUi ? this.$strings.LabelUnlockPlayer : this.$strings.LabelLockPlayer,
-            value: 'lock',
-            icon: this.playerSettings.lockUi ? 'lock' : 'lock_open'
-          },
-          {
-            text: this.$strings.LabelClosePlayer,
-            value: 'close',
-            icon: 'close'
-          }
-        ]
+        { text: this.$strings.LabelScaleElapsedTimeBySpeed, value: 'scale_elapsed_time', icon: checkbox(this.playerSettings.scaleElapsedTimeBySpeed) },
+        { text: this.playerSettings.lockUi ? this.$strings.LabelUnlockPlayer : this.$strings.LabelLockPlayer, value: 'lock', icon: this.playerSettings.lockUi ? 'lock_open' : 'lock' },
+        { text: this.$strings.LabelClosePlayer, value: 'close', icon: 'close' }
       )
-
       return items
     },
-    jumpForwardLabel() {
-      return this.getJumpLabel(this.jumpForwardTime)
+    /** Home shows the open book itself, with the same controls, so the bar would only repeat it. */
+    showMini() {
+      return !this.showFullscreen && !this.$store.state.homeShowsPlayer
     },
-    jumpBackwardsLabel() {
-      return this.getJumpLabel(this.jumpBackwardsTime)
+    screenSchemes() {
+      return this.showFullscreen && this.playbackSession ? this.coverSchemes : null
     },
-    jumpForwardTime() {
-      return this.$store.getters['getJumpForwardTime']
-    },
-    jumpBackwardsTime() {
-      return this.$store.getters['getJumpBackwardsTime']
+    miniScheme() {
+      return this.showMini && this.playbackSession ? this.coverSchemes.deck : null
     },
     bookCoverAspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
     },
-    bookCoverWidth() {
-      if (this.showFullscreen) return this.fullscreenBookCoverWidth
-      return 46 / this.bookCoverAspectRatio
-    },
-    fullscreenBookCoverWidth() {
-      if (this.windowWidth < this.windowHeight) {
-        // Portrait
-        const maxWidth = this.bookCoverAspectRatio === 1 ? 320 : 270
-        const availableHeight = this.windowHeight - 480
-        let width = Math.min(this.windowWidth - 48, maxWidth)
-        const totalHeight = width * this.bookCoverAspectRatio
-        if (totalHeight > availableHeight) {
-          width = availableHeight / this.bookCoverAspectRatio
-        }
-        return width
-      } else {
-        // Landscape
-        const heightScale = (this.windowHeight - 200) / 651
-        if (this.bookCoverAspectRatio === 1) {
-          return 260 * heightScale
-        }
-        return 190 * heightScale
-      }
-    },
     showLoadingState() {
       return this.isLoading || this.isCheckingServerProgress
     },
-    isProgressAnimating() {
-      return this.isPlaying && !this.showLoadingState
-    },
-    trackBufferedProgress() {
-      return Math.max(this.readyProgress, this.bufferedProgress)
-    },
-    totalTrackBufferedProgress() {
-      return Math.max(this.totalReadyProgress, this.totalBufferedProgress)
-    },
-    trackCursorLeft() {
-      return this.trackProgress * this.trackWidth - 14
-    },
-    mediaPlayer() {
-      return this.playbackSession?.mediaPlayer || null
-    },
-    mediaType() {
-      return this.playbackSession?.mediaType || null
-    },
     isPodcast() {
-      return this.mediaType === 'podcast'
-    },
-    mediaMetadata() {
-      return this.playbackSession?.mediaMetadata || null
+      return this.playbackSession?.mediaType === 'podcast'
     },
     libraryItem() {
       return this.playbackSession?.libraryItem || null
@@ -347,104 +193,85 @@ export default {
     localLibraryItem() {
       return this.playbackSession?.localLibraryItem || null
     },
-    localLibraryItemCoverSrc() {
-      var localItemCover = this.localLibraryItem?.coverContentUrl || null
-      if (localItemCover) return Capacitor.convertFileSrc(localItemCover)
-      return null
+    localCoverSrc() {
+      const url = this.localLibraryItem?.coverContentUrl
+      return url ? Capacitor.convertFileSrc(url) : null
     },
-    playMethod() {
-      return this.playbackSession?.playMethod || 0
+    coverSrc() {
+      return this.localCoverSrc || this.$store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem)
+    },
+    fullCoverSrc() {
+      return this.localCoverSrc || this.$store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, true)
+    },
+    coverColorUrl() {
+      return this.playbackSession ? this.coverSrc : null
     },
     isLocalPlayMethod() {
-      return this.playMethod == this.$constants.PlayMethod.LOCAL
+      return this.playbackSession?.playMethod == this.$constants.PlayMethod.LOCAL
     },
-    isDirectPlayMethod() {
-      return this.playMethod == this.$constants.PlayMethod.DIRECTPLAY
-    },
-    title() {
-      const mediaItemTitle = this.playbackSession?.displayTitle || this.mediaMetadata?.title || 'Title'
-      if (this.currentChapterTitle) {
-        if (this.showFullscreen) return this.currentChapterTitle
-        return `${mediaItemTitle} | ${this.currentChapterTitle}`
-      }
-      return mediaItemTitle
+    mediaTitle() {
+      return shortTitle(this.playbackSession?.displayTitle || this.playbackSession?.mediaMetadata?.title)
     },
     authorName() {
-      if (this.playbackSession) return this.playbackSession.displayAuthor
-      return this.mediaMetadata?.authorName || 'Author'
+      return this.playbackSession?.displayAuthor || this.playbackSession?.mediaMetadata?.authorName || ''
     },
     chapters() {
       return this.playbackSession?.chapters || []
     },
     currentChapter() {
-      if (!this.chapters.length) return null
-      return this.chapters.find((ch) => Number(Number(ch.start).toFixed(2)) <= this.currentTime && Number(Number(ch.end).toFixed(2)) > this.currentTime)
+      return chapterAt(this.chapters, this.currentTime)
     },
     nextChapter() {
-      if (!this.chapters.length) return
-      return this.chapters.find((c) => Number(Number(c.start).toFixed(2)) > this.currentTime)
+      return this.chapters.find((chapter) => Number(Number(chapter.start).toFixed(2)) > this.currentTime) || null
     },
     currentChapterTitle() {
       return this.currentChapter?.title || ''
     },
-    currentChapterDuration() {
-      return this.currentChapter ? this.currentChapter.end - this.currentChapter.start : this.totalDuration
+    subtitle() {
+      const parts = []
+      if (this.currentChapter) parts.push(this.$getString('LabelChapterOf', [this.currentChapter.index + 1, this.chapters.length]))
+      else if (this.authorName) parts.push(this.authorName)
+      parts.push(this.$getString('LabelTimeLeftInBook', [this.bookTimeLeft]))
+      return parts.join(' · ')
     },
-    totalDurationPretty() {
-      return this.$secondsToTimestamp(this.totalDuration)
+    /** The wave covers the chapter when there is one and that is what was asked for, else the book. */
+    onChapter() {
+      return this.playerSettings.useChapterTrack && !!this.currentChapter
     },
-    currentTimePretty() {
-      let currentTimeToUse = this.isDraggingCursor ? this.draggingCurrentTime : this.currentTime
-      if (this.playerSettings.scaleElapsedTimeBySpeed) {
-        currentTimeToUse = currentTimeToUse / this.currentPlaybackRate
-      }
-      return this.$secondsToTimestamp(currentTimeToUse)
+    waveStart() {
+      return this.onChapter ? this.currentChapter.start : 0
     },
-    timeRemaining() {
-      let currentTimeToUse = this.isDraggingCursor ? this.draggingCurrentTime : this.currentTime
-      if (this.playerSettings.useChapterTrack && this.currentChapter) {
-        var currChapTime = currentTimeToUse - this.currentChapter.start
-        return (this.currentChapterDuration - currChapTime) / this.currentPlaybackRate
-      }
-      return this.totalTimeRemaining
+    waveDuration() {
+      return this.onChapter ? this.currentChapter.end - this.currentChapter.start : this.totalDuration
     },
-    totalTimeRemaining() {
-      let currentTimeToUse = this.isDraggingCursor ? this.draggingCurrentTime : this.currentTime
-      return (this.totalDuration - currentTimeToUse) / this.currentPlaybackRate
+    waveTime() {
+      return this.previewTime ?? this.currentTime
     },
-    totalTimeRemainingPretty() {
-      if (this.totalTimeRemaining < 0) {
-        return this.$secondsToTimestamp(this.totalTimeRemaining * -1)
-      }
-      return '-' + this.$secondsToTimestamp(this.totalTimeRemaining)
+    waveTimeLeft() {
+      return Math.max(0, (this.waveStart + this.waveDuration - this.waveTime) / this.currentPlaybackRate)
     },
-    timeRemainingPretty() {
-      if (this.timeRemaining < 0) {
-        return this.$secondsToTimestamp(this.timeRemaining * -1)
-      }
-      return '-' + this.$secondsToTimestamp(this.timeRemaining)
+    elapsedPretty() {
+      const rate = this.playerSettings.scaleElapsedTimeBySpeed ? this.currentPlaybackRate : 1
+      return this.$secondsToTimestamp(Math.max(0, this.waveTime - this.waveStart) / rate)
     },
-    sleepTimeRemainingPretty() {
-      if (!this.sleepTimeRemaining) return '0s'
-      var secondsRemaining = Math.round(this.sleepTimeRemaining)
-      if (secondsRemaining > 91) {
-        return Math.ceil(secondsRemaining / 60) + 'm'
-      } else {
-        return secondsRemaining + 's'
-      }
+    bookFraction() {
+      return this.totalDuration ? this.currentTime / this.totalDuration : 0
     },
-    socketConnected() {
-      return this.$store.state.socketConnected
+    bookTimeLeft() {
+      return prettyDuration((this.totalDuration - this.currentTime) / this.currentPlaybackRate)
+    },
+    countdown() {
+      const seconds = Math.max(0, Math.round(this.sleepTimeRemaining || 0))
+      if (seconds < 60) return { value: seconds, label: this.$strings.LabelSecondsUntilStop }
+      const minutes = Math.ceil(seconds / 60)
+      return { value: minutes, label: minutes === 1 ? this.$strings.LabelMinuteUntilStop : this.$strings.LabelMinutesUntilStop }
     },
     mediaId() {
-      if (this.isPodcast || !this.playbackSession) return null
-      if (this.playbackSession.libraryItemId) {
-        return this.playbackSession.episodeId ? `${this.playbackSession.libraryItemId}-${this.playbackSession.episodeId}` : this.playbackSession.libraryItemId
-      }
-      const localLibraryItem = this.playbackSession.localLibraryItem
-      if (!localLibraryItem) return null
-
-      return this.playbackSession.localEpisodeId ? `${localLibraryItem.id}-${this.playbackSession.localEpisodeId}` : localLibraryItem.id
+      const session = this.playbackSession
+      if (this.isPodcast || !session) return null
+      if (session.libraryItemId) return session.episodeId ? `${session.libraryItemId}-${session.episodeId}` : session.libraryItemId
+      if (!this.localLibraryItem) return null
+      return session.localEpisodeId ? `${this.localLibraryItem.id}-${session.localEpisodeId}` : this.localLibraryItem.id
     }
   },
   methods: {
@@ -455,208 +282,68 @@ export default {
         cancelText: this.$strings.ButtonOk
       })
     },
-    clickChaptersBtn() {
-      if (!this.chapters.length) return
-      this.showChapterModal = true
-    },
-    clickTitleAndAuthor() {
-      if (!this.showFullscreen) return
-      const llid = this.serverLibraryItemId || this.libraryItem?.id || this.localLibraryItem?.id
-      if (llid) {
-        this.$router.push(`/item/${llid}`)
-        this.showFullscreen = false
-      }
+    openItem() {
+      const id = this.serverLibraryItemId || this.libraryItem?.id || this.localLibraryItem?.id
+      if (!id) return
+      this.showFullscreen = false
+      if (this.$route.params.id !== id) this.$router.push(`/item/${id}`)
     },
     async selectChapter(chapter) {
       await this.$hapticsImpact()
-      this.seek(chapter.start)
       this.showChapterModal = false
-    },
-    clickContainer() {
-      this.expandToFullscreen()
+      this.seek(chapter.start)
     },
     expandToFullscreen() {
-      this.showFullscreen = true
-      if (this.titleMarquee) this.titleMarquee.reset()
-
-      // Update track for total time bar if useChapterTrack is set
-      this.$nextTick(() => {
-        this.initializeTitleMarquee()
-        this.updateTrack()
-      })
+      if (this.playbackSession) this.showFullscreen = true
     },
     collapseFullscreen() {
       this.showFullscreen = false
-      if (this.titleMarquee) this.titleMarquee.reset()
-
-      this.forceCloseDropdownMenu()
-      this.$nextTick(() => {
-        this.initializeTitleMarquee()
-        if (this.$refs.track) this.trackWidth = this.$refs.track.clientWidth
-      })
-    },
-    initializeTitleMarquee() {
-      if (!this.$refs.titlewrapper) return
-      if (this.titleMarquee) this.titleMarquee.reset()
-      this.titleMarquee = new WrappingMarquee(this.$refs.titlewrapper)
-      this.titleMarquee.init(this.title)
     },
     async jumpNextChapter() {
       await this.$hapticsImpact()
-      if (this.showLoadingState) return
-      if (!this.nextChapter) return
-      this.seek(this.nextChapter.start)
+      if (this.nextChapter) this.seek(this.nextChapter.start)
     },
     async jumpChapterStart() {
       await this.$hapticsImpact()
-      if (this.showLoadingState) return
-      if (!this.currentChapter) {
-        return this.restart()
-      }
-
-      // If 4 seconds or less into current chapter, then go to previous
-      if (this.currentTime - this.currentChapter.start <= 4) {
-        const currChapterIndex = this.chapters.findIndex((ch) => Number(ch.start) <= this.currentTime && Number(ch.end) >= this.currentTime)
-        if (currChapterIndex > 0) {
-          const prevChapter = this.chapters[currChapterIndex - 1]
-          this.seek(prevChapter.start)
-        }
-      } else {
-        this.seek(this.currentChapter.start)
-      }
+      if (!this.currentChapter) return this.seek(0)
+      // Within the first few seconds of a chapter, back means the one before.
+      const atStart = this.currentTime - this.currentChapter.start <= 4
+      const target = atStart ? this.chapters[this.currentChapter.index - 1] : this.currentChapter
+      if (target) this.seek(target.start)
     },
-    showSleepTimerModal() {
-      this.$emit('showSleepTimer')
-    },
-    async setPlaybackSpeed(speed) {
-      console.log(`[AudioPlayer] Set Playback Rate: ${speed}`)
+    setPlaybackSpeed(speed) {
       this.currentPlaybackRate = speed
-      this.updateTimestamp()
       AbsAudioPlayer.setPlaybackSpeed({ value: speed })
-    },
-    restart() {
-      this.seek(0)
     },
     async jumpBackwards() {
       await this.$hapticsImpact()
       if (this.showLoadingState) return
-      AbsAudioPlayer.seekBackward({ value: this.jumpBackwardsTime })
+      AbsAudioPlayer.seekBackward({ value: this.$store.getters.getJumpBackwardsTime })
     },
     async jumpForward() {
       await this.$hapticsImpact()
       if (this.showLoadingState) return
-      AbsAudioPlayer.seekForward({ value: this.jumpForwardTime })
-    },
-    setStreamReady() {
-      this.readyTrackWidth = this.trackWidth
-      this.updateReadyTrack()
-    },
-    setChunksReady(chunks, numSegments) {
-      let largestSeg = 0
-      for (let i = 0; i < chunks.length; i++) {
-        const chunk = chunks[i]
-        if (typeof chunk === 'string') {
-          const chunkRange = chunk.split('-').map((c) => Number(c))
-          if (chunkRange.length < 2) continue
-          if (chunkRange[1] > largestSeg) largestSeg = chunkRange[1]
-        } else if (chunk > largestSeg) {
-          largestSeg = chunk
-        }
-      }
-      const percentageReady = largestSeg / numSegments
-      const widthReady = Math.round(this.trackWidth * percentageReady)
-      if (this.readyTrackWidth === widthReady) {
-        return
-      }
-      this.readyTrackWidth = widthReady
-      this.updateReadyTrack()
-    },
-    updateReadyTrack() {
-      const readyProgress = this.trackWidth ? this.readyTrackWidth / this.trackWidth : 0
-      this.totalReadyProgress = Math.min(1, Math.max(0, readyProgress))
-      this.readyProgress = this.playerSettings.useChapterTrack ? 1 : this.totalReadyProgress
-    },
-    updateTimestamp() {
-      const ts = this.$refs.currentTimestamp
-      if (!ts) {
-        console.error('No timestamp el')
-        return
-      }
-
-      let currentTime = this.isDraggingCursor ? this.draggingCurrentTime : this.currentTime
-      if (this.playerSettings.useChapterTrack && this.currentChapter) {
-        currentTime = Math.max(0, currentTime - this.currentChapter.start)
-      }
-      if (this.playerSettings.scaleElapsedTimeBySpeed) {
-        currentTime = currentTime / this.currentPlaybackRate
-      }
-
-      ts.innerText = this.$secondsToTimestamp(currentTime)
+      AbsAudioPlayer.seekForward({ value: this.$store.getters.getJumpForwardTime })
     },
     timeupdate() {
+      this.seekLoading = false
       this.$emit('updateTime', this.currentTime)
-
-      if (this.seekLoading) {
-        this.seekLoading = false
-      }
-
-      this.updateTimestamp()
-      this.updateTrack()
+      this.$store.commit('setPlaybackTime', this.currentTime)
     },
-    updateTrack() {
-      // Update progress track UI
-      let currentTimeToUse = this.isDraggingCursor ? this.draggingCurrentTime : this.currentTime
-      let percentDone = currentTimeToUse / this.totalDuration
-      const totalPercentDone = percentDone
-      let bufferedPercent = this.bufferedTime / this.totalDuration
-      const totalBufferedPercent = bufferedPercent
-
-      if (this.playerSettings.useChapterTrack && this.currentChapter) {
-        const currChapTime = currentTimeToUse - this.currentChapter.start
-        percentDone = currChapTime / this.currentChapterDuration
-        bufferedPercent = Math.max(0, Math.min(1, (this.bufferedTime - this.currentChapter.start) / this.currentChapterDuration))
-      }
-
-      this.trackProgress = Math.min(1, Math.max(0, percentDone))
-      this.bufferedProgress = Math.min(1, Math.max(0, bufferedPercent))
-      this.totalTrackProgress = Math.min(1, Math.max(0, totalPercentDone))
-      this.totalBufferedProgress = Math.min(1, Math.max(0, totalBufferedPercent))
+    previewSeek(time) {
+      this.previewTime = time === null ? null : time + this.waveStart
     },
     seek(time) {
-      if (this.showLoadingState) return
-      if (this.seekLoading) {
-        console.error('Already seek loading', this.seekedTime)
-        return
-      }
-
-      this.seekedTime = time
+      if (this.showLoadingState || this.seekLoading) return
       this.seekLoading = true
-
+      // Shown at once; the player reports the real position a moment later.
+      this.currentTime = Math.floor(time)
       AbsAudioPlayer.seek({ value: Math.floor(time) })
-
-      this.totalTrackProgress = Math.min(1, Math.max(0, time / this.totalDuration))
-      if (this.playerSettings.useChapterTrack && this.currentChapter) {
-        this.trackProgress = Math.min(1, Math.max(0, (time - this.currentChapter.start) / this.currentChapterDuration))
-      } else {
-        this.trackProgress = this.totalTrackProgress
-      }
-    },
-    async touchstartCursor(e) {
-      if (!e || !e.touches || !this.$refs.track || !this.showFullscreen || this.playerSettings.lockUi) return
-
-      await this.$hapticsImpact()
-      this.isDraggingCursor = true
-      this.draggingTouchStartX = e.touches[0].pageX
-      this.draggingTouchStartTime = this.currentTime
-      this.draggingCurrentTime = this.currentTime
-      this.updateTrack()
     },
     async playPauseClick() {
       await this.$hapticsImpact()
       if (this.showLoadingState) return
-
       this.isPlaying = !!((await AbsAudioPlayer.playPause()) || {}).playing
-      this.isEnded = false
     },
     setIsCheckingServerProgress(value) {
       this.isCheckingServerProgress = !!value
@@ -672,131 +359,52 @@ export default {
       this.isPlaying = false
     },
     startPlayInterval() {
-      clearInterval(this.playInterval)
+      this.stopPlayInterval()
       this.playInterval = setInterval(async () => {
-        var data = await AbsAudioPlayer.getCurrentTime()
+        const data = await AbsAudioPlayer.getCurrentTime()
+        // The session can be closed while the answer is on its way.
+        if (!this.playbackSession || !this.playInterval) return
         this.currentTime = Number(data.value.toFixed(2))
-        this.bufferedTime = Number(data.bufferedTime.toFixed(2))
         this.timeupdate()
       }, 1000)
     },
     stopPlayInterval() {
       clearInterval(this.playInterval)
+      this.playInterval = null
     },
-    resetStream(startTime) {
+    resetStream() {
       this.closePlayback()
     },
     touchstart(e) {
-      if (!e.changedTouches || this.$store.state.globals.isModalOpen) return
-      const touchPosY = e.changedTouches[0].pageY
-      // when minimized only listen to touchstart on the player
-      if (!this.showFullscreen && touchPosY < window.innerHeight - 120) return
-
-      // for ios
-      if (!this.showFullscreen && e.pageX < 20) {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-      }
-
-      this.touchStartY = touchPosY
-      this.touchStartTime = Date.now()
+      this.touchFrom = null
+      if (this.$store.state.globals.isModalOpen || e.target.type === 'range') return
+      this.touchFrom = { y: e.changedTouches[0].pageY, at: Date.now() }
     },
     touchend(e) {
-      if (!e.changedTouches) return
-      const touchDuration = Date.now() - this.touchStartTime
-      const touchEndY = e.changedTouches[0].pageY
-      const touchDistanceY = touchEndY - this.touchStartY
-
-      // reset touch start data
-      this.touchStartTime = 0
-      this.touchStartY = 0
-
-      if (this.isDraggingCursor) {
-        if (this.draggingCurrentTime !== this.currentTime) {
-          this.seek(this.draggingCurrentTime)
-        }
-        this.isDraggingCursor = false
-      } else {
-        if (touchDuration > 1200) {
-          // console.log('touch too long', touchDuration)
-          return
-        }
-        if (this.showFullscreen) {
-          // Touch start higher than touchend
-          if (touchDistanceY > 100) {
-            this.collapseFullscreen()
-          }
-        } else if (touchDistanceY < -100) {
-          this.expandToFullscreen()
-        }
-      }
-    },
-    touchmove(e) {
-      if (!this.isDraggingCursor || !e.touches) return
-
-      const distanceMoved = e.touches[0].pageX - this.draggingTouchStartX
-      let duration = this.totalDuration
-      let minTime = 0
-      let maxTime = duration
-      if (this.playerSettings.useChapterTrack && this.currentChapter) {
-        duration = this.currentChapterDuration
-        minTime = this.currentChapter.start
-        maxTime = minTime + duration
-      }
-
-      const timePerPixel = duration / this.trackWidth
-      const newTime = this.draggingTouchStartTime + timePerPixel * distanceMoved
-      this.draggingCurrentTime = Math.min(maxTime, Math.max(minTime, newTime))
-
-      this.updateTimestamp()
-      this.updateTrack()
+      if (!this.touchFrom || Date.now() - this.touchFrom.at > 1200) return
+      const distance = e.changedTouches[0].pageY - this.touchFrom.y
+      if (this.showFullscreen && distance > 100) this.collapseFullscreen()
+      else if (!this.showFullscreen && distance < -40) this.expandToFullscreen()
     },
     async clickMenuAction(action) {
       await this.$hapticsImpact()
       this.showMoreMenuDialog = false
-      this.$nextTick(() => {
-        if (action === 'history') {
-          this.$router.push(`/media/${this.mediaId}/history?title=${this.title}`)
-          this.showFullscreen = false
-        } else if (action === 'scale_elapsed_time') {
-          this.playerSettings.scaleElapsedTimeBySpeed = !this.playerSettings.scaleElapsedTimeBySpeed
-          this.updateTimestamp()
-          this.savePlayerSettings()
-        } else if (action === 'lock') {
-          this.playerSettings.lockUi = !this.playerSettings.lockUi
-          this.savePlayerSettings()
-        } else if (action === 'chapter_track') {
-          this.playerSettings.useChapterTrack = !this.playerSettings.useChapterTrack
-          this.playerSettings.useTotalTrack = !this.playerSettings.useChapterTrack || this.playerSettings.useTotalTrack
-
-          this.updateTimestamp()
-          this.updateTrack()
-          this.updateReadyTrack()
-          this.updateUseChapterTrack()
-          this.savePlayerSettings()
-        } else if (action === 'total_track') {
-          this.playerSettings.useTotalTrack = !this.playerSettings.useTotalTrack
-          this.playerSettings.useChapterTrack = !this.playerSettings.useTotalTrack || this.playerSettings.useChapterTrack
-
-          this.updateTimestamp()
-          this.updateTrack()
-          this.updateReadyTrack()
-          this.updateUseChapterTrack()
-          this.savePlayerSettings()
-        } else if (action === 'close') {
-          this.closePlayback()
-        }
-      })
-    },
-    updateUseChapterTrack() {
-      // Chapter track in NowPlaying only supported on iOS for now
-      if (this.$platform === 'ios') {
-        AbsAudioPlayer.setChapterTrack({ enabled: this.playerSettings.useChapterTrack })
-      }
-    },
-    forceCloseDropdownMenu() {
-      if (this.$refs.dropdownMenu && this.$refs.dropdownMenu.closeMenu) {
-        this.$refs.dropdownMenu.closeMenu()
+      if (action === 'history') {
+        this.showFullscreen = false
+        this.$router.push(`/media/${this.mediaId}/history?title=${encodeURIComponent(this.mediaTitle)}`)
+      } else if (action === 'scale_elapsed_time') {
+        this.playerSettings.scaleElapsedTimeBySpeed = !this.playerSettings.scaleElapsedTimeBySpeed
+        this.savePlayerSettings()
+      } else if (action === 'lock') {
+        this.playerSettings.lockUi = !this.playerSettings.lockUi
+        this.savePlayerSettings()
+      } else if (action === 'chapter_track') {
+        this.playerSettings.useChapterTrack = !this.playerSettings.useChapterTrack
+        // Only iOS can show the chapter in its Now Playing screen.
+        if (this.$platform === 'ios') AbsAudioPlayer.setChapterTrack({ enabled: this.playerSettings.useChapterTrack })
+        this.savePlayerSettings()
+      } else if (action === 'close') {
+        this.closePlayback()
       }
     },
     closePlayback() {
@@ -804,588 +412,271 @@ export default {
       AbsAudioPlayer.closePlayback()
     },
     endPlayback() {
+      this.stopPlayInterval()
       this.$store.commit('setPlaybackSession', null)
+      this.$store.commit('setPlayerPlaying', false)
       this.showFullscreen = false
-      this.isEnded = false
+      this.isPlaying = false
       this.isLoading = false
+      this.seekLoading = false
+      this.previewTime = null
       this.playbackSession = null
     },
     async loadPlayerSettings() {
       const savedPlayerSettings = await this.$localStore.getPlayerSettings()
       if (!savedPlayerSettings) {
-        // In 0.9.72-beta 'useChapterTrack', 'useTotalTrack' and 'playerLock' was replaced with 'playerSettings' JSON object
-        // Check if this old key was set and if so migrate them over to 'playerSettings'
-        const chapterTrackPref = await this.$localStore.getPreferenceByKey('useChapterTrack')
-        if (chapterTrackPref) {
-          this.playerSettings.useChapterTrack = chapterTrackPref === '1'
-          const totalTrackPref = await this.$localStore.getPreferenceByKey('useTotalTrack')
-          this.playerSettings.useTotalTrack = totalTrackPref === '1'
-          const playerLockPref = await this.$localStore.getPreferenceByKey('playerLock')
-          this.playerSettings.lockUi = playerLockPref === '1'
-        }
         this.savePlayerSettings()
       } else {
-        this.playerSettings.useChapterTrack = !!savedPlayerSettings.useChapterTrack
-        this.playerSettings.useTotalTrack = !!savedPlayerSettings.useTotalTrack
+        // The wave follows the chapter unless someone has chosen otherwise since the
+        // redesign. Before it, the main bar was the whole book by default.
+        if (savedPlayerSettings.version === 2) this.playerSettings.useChapterTrack = !!savedPlayerSettings.useChapterTrack
         this.playerSettings.lockUi = !!savedPlayerSettings.lockUi
         this.playerSettings.scaleElapsedTimeBySpeed = !!savedPlayerSettings.scaleElapsedTimeBySpeed
       }
     },
     savePlayerSettings() {
-      return this.$localStore.setPlayerSettings({ ...this.playerSettings })
+      return this.$localStore.setPlayerSettings({ ...this.playerSettings, version: 2 })
     },
     //
     // Listeners from audio AbsAudioPlayer
     //
     onPlayingUpdate(data) {
-      console.log('onPlayingUpdate', JSON.stringify(data))
       this.isPlaying = !!data.value
       this.$store.commit('setPlayerPlaying', this.isPlaying)
-      if (this.isPlaying) {
-        this.startPlayInterval()
-      } else {
-        this.stopPlayInterval()
-      }
+      if (this.isPlaying) this.startPlayInterval()
+      else this.stopPlayInterval()
     },
     onMetadata(data) {
-      console.log('onMetadata', JSON.stringify(data))
       this.totalDuration = Number(data.duration.toFixed(2))
       this.currentTime = Number(data.currentTime.toFixed(2))
-
-      // Done loading
-      if (data.playerState !== 'BUFFERING' && data.playerState !== 'IDLE') {
-        this.isLoading = false
-      }
-
-      if (data.playerState === 'ENDED') {
-        console.log('[AudioPlayer] Playback ended')
-      }
-      this.isEnded = data.playerState === 'ENDED'
-
-      console.log('received metadata update', data)
-
+      if (data.playerState !== 'BUFFERING' && data.playerState !== 'IDLE') this.isLoading = false
       this.timeupdate()
     },
     // When a playback session is started the native android/ios will send the session
     onPlaybackSession(playbackSession) {
-      console.log('onPlaybackSession received', JSON.stringify(playbackSession))
       this.playbackSession = playbackSession
-
-      this.isEnded = false
       this.isLoading = true
+      this.seekLoading = false
       this.syncStatus = 0
-      this.$store.commit('setPlaybackSession', this.playbackSession)
-
-      // Set track width
-      this.$nextTick(() => {
-        this.initializeTitleMarquee()
-
-        if (this.$refs.track) {
-          this.trackWidth = this.$refs.track.clientWidth
-        } else {
-          console.error('Track not loaded', this.$refs)
-        }
-      })
+      this.currentTime = Number(playbackSession.currentTime) || 0
+      this.totalDuration = Number(playbackSession.duration) || 0
+      this.$store.commit('setPlaybackSession', playbackSession)
+      this.$store.commit('setPlaybackTime', this.currentTime)
     },
     onPlaybackClosed() {
       this.endPlayback()
     },
     onPlaybackFailed(data) {
-      console.log('Received onPlaybackFailed evt')
-      var errorMessage = data.value || 'Unknown Error'
-      this.$toast.error(`Playback Failed: ${errorMessage}`)
+      this.$toast.error(`Playback Failed: ${data.value || 'Unknown Error'}`)
       this.endPlayback()
     },
     onPlaybackSpeedChanged(data) {
       if (!data.value || isNaN(data.value)) return
       this.currentPlaybackRate = Number(data.value)
-      this.updateTimestamp()
+    },
+    onProgressSyncFailing() {
+      this.syncStatus = this.$constants.SyncStatus.FAILED
+    },
+    onProgressSyncSuccess() {
+      this.syncStatus = this.$constants.SyncStatus.SUCCESS
     },
     async init() {
       await this.loadPlayerSettings()
-
-      AbsAudioPlayer.addListener('onPlaybackSession', this.onPlaybackSession)
-      AbsAudioPlayer.addListener('onPlaybackClosed', this.onPlaybackClosed)
-      AbsAudioPlayer.addListener('onPlaybackFailed', this.onPlaybackFailed)
-      AbsAudioPlayer.addListener('onPlayingUpdate', this.onPlayingUpdate)
-      AbsAudioPlayer.addListener('onMetadata', this.onMetadata)
-      AbsAudioPlayer.addListener('onProgressSyncFailing', this.showProgressSyncIsFailing)
-      AbsAudioPlayer.addListener('onProgressSyncSuccess', this.showProgressSyncSuccess)
-      AbsAudioPlayer.addListener('onPlaybackSpeedChanged', this.onPlaybackSpeedChanged)
-    },
-    async screenOrientationChange() {
-      if (this.isRefreshingUI) return
-      this.isRefreshingUI = true
-      const windowWidth = window.innerWidth
-      this.refreshUI()
-
-      // Window width does not always change right away. Wait up to 250ms for a change.
-      // iPhone 10 on iOS 16 took between 100 - 200ms to update when going from portrait to landscape
-      //   but landscape to portrait was immediate
-      for (let i = 0; i < 5; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        if (window.innerWidth !== windowWidth) {
-          this.refreshUI()
-          break
-        }
+      for (const event of ['onPlaybackSession', 'onPlaybackClosed', 'onPlaybackFailed', 'onPlayingUpdate', 'onMetadata', 'onProgressSyncFailing', 'onProgressSyncSuccess', 'onPlaybackSpeedChanged']) {
+        AbsAudioPlayer.addListener(event, this[event])
       }
-
-      this.isRefreshingUI = false
-    },
-    refreshUI() {
-      this.updateScreenSize()
-      if (this.$refs.track) {
-        this.trackWidth = this.$refs.track.clientWidth
-        this.updateTrack()
-        this.updateReadyTrack()
-      }
-    },
-    updateScreenSize() {
-      setTimeout(() => {
-        if (this.titleMarquee) this.titleMarquee.init(this.title)
-      }, 500)
-
-      this.windowHeight = window.innerHeight
-      this.windowWidth = window.innerWidth
-      const coverHeight = this.fullscreenBookCoverWidth * this.bookCoverAspectRatio
-      const coverImageWidthCollapsed = 46 / this.bookCoverAspectRatio
-      const titleAuthorLeftOffsetCollapsed = 30 + coverImageWidthCollapsed
-      const titleAuthorWidthCollapsed = this.windowWidth - 128 - titleAuthorLeftOffsetCollapsed - 10
-
-      document.documentElement.style.setProperty('--cover-image-width', this.fullscreenBookCoverWidth + 'px')
-      document.documentElement.style.setProperty('--cover-image-height', coverHeight + 'px')
-      document.documentElement.style.setProperty('--cover-image-width-collapsed', coverImageWidthCollapsed + 'px')
-      document.documentElement.style.setProperty('--cover-image-height-collapsed', 46 + 'px')
-      document.documentElement.style.setProperty('--title-author-left-offset-collapsed', titleAuthorLeftOffsetCollapsed + 'px')
-      document.documentElement.style.setProperty('--title-author-width-collapsed', titleAuthorWidthCollapsed + 'px')
-    },
-    minimizePlayerEvt() {
-      this.collapseFullscreen()
-    },
-    showProgressSyncIsFailing() {
-      this.syncStatus = this.$constants.SyncStatus.FAILED
-    },
-    showProgressSyncSuccess() {
-      this.syncStatus = this.$constants.SyncStatus.SUCCESS
     }
   },
   mounted() {
-    this.updateScreenSize()
-    if (screen.orientation) {
-      // Not available on ios
-      screen.orientation.addEventListener('change', this.screenOrientationChange)
-    } else {
-      document.addEventListener('orientationchange', this.screenOrientationChange)
-    }
-    window.addEventListener('resize', this.screenOrientationChange)
-
-    this.$eventBus.$on('minimize-player', this.minimizePlayerEvt)
-    document.body.addEventListener('touchstart', this.touchstart, { passive: false })
-    document.body.addEventListener('touchend', this.touchend)
-    document.body.addEventListener('touchmove', this.touchmove)
+    this.$eventBus.$on('minimize-player', this.collapseFullscreen)
+    this.$eventBus.$on('open-player', this.expandToFullscreen)
+    this.$eventBus.$on('toggle-playback', this.playPauseClick)
+    this.$eventBus.$on('jump-backwards', this.jumpBackwards)
+    this.$eventBus.$on('jump-forward', this.jumpForward)
     this.$nextTick(this.init)
   },
   beforeDestroy() {
-    if (screen.orientation) {
-      // Not available on ios
-      screen.orientation.removeEventListener('change', this.screenOrientationChange)
-    } else {
-      document.removeEventListener('orientationchange', this.screenOrientationChange)
-    }
-    window.removeEventListener('resize', this.screenOrientationChange)
-
-    if (this.playbackSession) {
-      console.log('[AudioPlayer] Before destroy closing playback')
-      this.closePlayback()
-    }
-
-    this.forceCloseDropdownMenu()
-    this.$eventBus.$off('minimize-player', this.minimizePlayerEvt)
-    document.body.removeEventListener('touchstart', this.touchstart)
-    document.body.removeEventListener('touchend', this.touchend)
-    document.body.removeEventListener('touchmove', this.touchmove)
-
-    if (AbsAudioPlayer.removeAllListeners) {
-      AbsAudioPlayer.removeAllListeners()
-    }
-    clearInterval(this.playInterval)
+    this.stopPlayInterval()
+    if (this.playbackSession) this.closePlayback()
+    this.$store.commit('globals/setScreenScheme', { owner: 'player', schemes: null })
+    this.$store.commit('globals/setMiniScheme', null)
+    this.$eventBus.$off('minimize-player', this.collapseFullscreen)
+    this.$eventBus.$off('open-player', this.expandToFullscreen)
+    this.$eventBus.$off('toggle-playback', this.playPauseClick)
+    this.$eventBus.$off('jump-backwards', this.jumpBackwards)
+    this.$eventBus.$off('jump-forward', this.jumpForward)
+    AbsAudioPlayer.removeAllListeners?.()
   }
 }
 </script>
 
 <style>
-:root {
-  --cover-image-width: 0px;
-  --cover-image-height: 0px;
-  --cover-image-width-collapsed: 46px;
-  --cover-image-height-collapsed: 46px;
-  --title-author-left-offset-collapsed: 80px;
-  --title-author-width-collapsed: 40%;
-}
-
-.playerContainer {
-  height: 120px;
-}
-.fullscreen .playerContainer {
-  height: 200px;
-}
-#playerContent {
-  box-shadow: 0px -8px 8px #11111155;
-}
-.fullscreen #playerContent {
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  width: auto;
-  overflow: hidden;
-  border: 1px solid rgb(var(--color-border) / 0.96);
-  border-radius: 28px;
-  background: linear-gradient(145deg, rgb(var(--color-secondary) / 0.58), rgb(var(--color-bg) / 0.38));
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(var(--color-fg) / 0.11), inset 0 -1px 0 rgb(var(--color-accent) / 0.08);
-  backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-}
-
-.terminal-player-bg {
-  background:
-    radial-gradient(circle at 18% 28%, rgb(var(--color-success) / 0.12), transparent 34%),
-    radial-gradient(circle at 84% 56%, rgb(var(--color-accent) / 0.1), transparent 42%),
-    linear-gradient(180deg, rgb(var(--color-bg) / 0.4), rgb(var(--color-bg) / 0.58));
-  backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-}
-
-.nightglass-full-header {
-  top: 10px;
-  left: 12px;
-  right: 12px;
-  height: 56px;
-  padding: 4px;
-  overflow: hidden;
-  border: 1px solid rgb(var(--color-border) / 0.95);
-  border-radius: 20px;
-  background: linear-gradient(110deg, rgb(var(--color-secondary) / 0.58), rgb(var(--color-bg) / 0.34));
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.28), inset 0 1px 0 rgb(var(--color-fg) / 0.12);
-  backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-}
-.nightglass-full-header::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(135deg, rgb(var(--color-fg) / 0.06), transparent 42%, rgb(var(--color-accent) / 0.08));
-}
-.nightglass-full-header__control {
-  border-radius: 15px;
-  background: rgb(var(--color-bg) / 0.16);
-  transition: color 180ms ease, background 180ms ease, transform 180ms ease;
-}
-.nightglass-full-header__control:active {
-  transform: scale(0.94);
-  background: rgb(var(--color-fg) / 0.1);
-}
-.nightglass-full-header__status {
-  pointer-events: none;
-}
-.nightglass-player-accent-rail {
-  top: 82px;
-  bottom: 224px;
-  left: 12px;
-  width: 3px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgb(var(--color-success)), rgb(var(--color-accent) / 0.3));
-  box-shadow: 0 0 14px rgb(var(--color-success) / 0.5);
-}
-
-#playerTrack {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: margin;
-  bottom: 35px;
-}
-.fullscreen #playerTrack {
-  bottom: unset;
-}
-
-.cover-wrapper {
-  bottom: 68px;
-  left: 24px;
-  height: var(--cover-image-height-collapsed);
-  width: var(--cover-image-width-collapsed);
-  transition: all 0.25s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: left, bottom, width, height;
-  transform-origin: left bottom;
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.total-track {
-  bottom: 224px;
-  left: 12px;
-  right: 12px;
-  width: auto;
-  padding: 10px 16px;
-  border: 1px solid rgb(var(--color-border) / 0.88);
-  border-radius: 18px;
-  background: linear-gradient(120deg, rgb(var(--color-secondary) / 0.48), rgb(var(--color-bg) / 0.3));
-  box-shadow: 0 10px 26px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(var(--color-fg) / 0.08);
-  backdrop-filter: blur(var(--glass-shelf-blur)) saturate(var(--glass-shelf-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-shelf-blur)) saturate(var(--glass-shelf-saturate));
-}
-
-.title-author-texts {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: left, bottom, width, height;
-  transform-origin: left bottom;
-
-  width: var(--title-author-width-collapsed);
-  bottom: 76px;
-  left: var(--title-author-left-offset-collapsed);
-  text-align: left;
-}
-.title-author-texts .title-text {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: font-size;
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
-.title-author-texts .author-text {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: font-size;
-  font-size: 0.75rem;
-  line-height: 1.2;
-}
-
-.fullscreen .title-author-texts {
-  bottom: calc(50% - var(--cover-image-height) / 2 + 50px);
-  width: 80%;
-  left: 10%;
-  text-align: center;
-  padding: 10px 16px;
-  pointer-events: auto;
-}
-.terminal-title-panel {
-  background: linear-gradient(90deg, rgb(var(--color-secondary) / 0.56), rgb(var(--color-bg) / 0.4));
-  border: 1px solid rgb(var(--color-border) / 0.92);
-  border-left: 2px solid rgb(var(--color-success));
-  border-radius: 18px;
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(var(--color-fg) / 0.09);
-  backdrop-filter: blur(var(--glass-shelf-blur)) saturate(var(--glass-shelf-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-shelf-blur)) saturate(var(--glass-shelf-saturate));
-}
-.fullscreen .title-author-texts .title-text {
-  font-size: clamp(0.8rem, calc(var(--cover-image-height) / 260 * 20), 1.3rem);
-}
-.fullscreen .title-author-texts .author-text {
-  font-size: clamp(0.6rem, calc(var(--cover-image-height) / 260 * 16), 1rem);
-}
-
-#playerControls {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: width, bottom;
-  width: 128px;
-  padding-right: 24px;
-  bottom: 70px;
-}
-#playerControls .jump-icon {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: font-size;
-
-  margin: 0px 0px;
-  font-size: 1.6rem;
-}
-#playerControls .jump-label {
-  margin-top: 2px;
-}
-#playerControls .play-btn {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: padding, margin, height, width, min-width, min-height;
-
-  height: 40px;
-  width: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  margin: 0px 7px;
-}
-#playerControls .play-btn .material-symbols {
-  transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: font-size;
-
-  font-size: 1.5rem;
-}
-#playerControls .play-btn .ph-icon {
-  height: 1.5rem;
-  width: 1.5rem;
-}
-
-.fullscreen .cover-wrapper {
-  margin: 0 auto;
-  height: var(--cover-image-height);
-  width: var(--cover-image-width);
-  left: calc(50% - (calc(var(--cover-image-width)) / 2));
-  bottom: calc(50% + 120px - (calc(var(--cover-image-height)) / 2));
-  border-radius: 24px;
-  overflow: hidden;
-}
-.terminal-cover {
-  border: 1px solid rgb(var(--color-fg) / 0.42);
-  box-shadow: 0 18px 46px rgb(0 0 0 / 0.34), 0 0 0 1px rgb(var(--color-success) / 0.2), inset 0 1px 0 rgb(var(--color-fg) / 0.12);
-}
-.nightglass-mini-player {
-  position: absolute;
-  z-index: 20;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  height: 114px;
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 148px;
-  grid-template-rows: 56px 36px;
-  column-gap: 10px;
-  row-gap: 4px;
-  padding: 10px 10px 8px;
-  overflow: hidden;
-  border: 1px solid rgb(var(--color-border) / 0.95);
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgb(var(--color-secondary) / 0.44), rgb(var(--color-bg) / 0.3));
-  box-shadow: 0 14px 34px rgb(0 0 0 / 0.42), inset 0 1px 0 rgb(var(--color-fg) / 0.09);
-  backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-float-blur)) saturate(var(--glass-float-saturate));
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, background 260ms ease, box-shadow 260ms ease;
-}
-.nightglass-mini-player::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(135deg, rgb(var(--color-fg) / 0.06), transparent 44%, rgb(var(--color-accent) / 0.08));
-}
-.nightglass-mini-player__cover {
-  grid-column: 1;
-  grid-row: 1;
-  width: 48px;
-  height: 48px;
+.ns-mini {
   display: flex;
   align-items: center;
-  justify-content: center;
-  align-self: center;
-  overflow: hidden;
-  border: 1px solid rgb(var(--color-border));
-  border-radius: 12px;
-  background: rgb(var(--color-bg) / 0.45);
+  gap: 8px;
+  height: 72px;
+  padding: 8px 12px 8px 8px;
+  background-color: rgb(var(--md-surface));
 }
-.nightglass-mini-player__metadata {
-  grid-column: 2;
-  grid-row: 1;
-  min-height: 48px;
-  align-self: center;
-  overflow: hidden;
-}
-.nightglass-mini-player__controls {
-  grid-column: 3;
-  grid-row: 1;
-  display: grid;
-  grid-template-columns: repeat(3, 48px);
-  column-gap: 2px;
-  align-self: center;
-  justify-self: end;
-}
-.nightglass-mini-player__track {
-  grid-column: 2 / 4;
-  grid-row: 2;
+.ns-mini__open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  align-self: stretch;
+  height: 56px;
+  text-align: left;
 }
-.terminal-play-btn {
-  border: 1px solid rgb(var(--color-success) / 0.55) !important;
-  border-radius: 20px !important;
-  background: linear-gradient(145deg, rgb(var(--color-success) / 0.16), rgb(var(--color-bg) / 0.48)) !important;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(var(--color-fg) / 0.12), 0 0 18px rgb(var(--color-success) / 0.1) !important;
+.ns-mini__open img {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.ns-mini__play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: rgb(var(--md-primary));
+  color: rgb(var(--md-on-primary));
 }
 
-.nightglass-player-actions {
-  position: relative;
-  min-height: 52px;
-  padding: 2px 6px;
-  border: 1px solid rgb(var(--color-border) / 0.62);
-  border-top-color: transparent;
-  border-radius: 18px;
-  background: rgb(var(--color-bg) / 0.16);
-  box-shadow: inset 0 -1px 0 rgb(var(--color-accent) / 0.035);
+.ns-player {
+  --ns-deck-height: clamp(88px, 17.5vh, 148px);
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  background-color: rgb(var(--md-surface));
 }
-.nightglass-player-actions__notch {
+.ns-player__cover,
+.ns-player__countdown {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 24px;
+}
+.ns-player__cover {
+  position: relative;
+}
+.ns-player__cover img {
   position: absolute;
-  top: -1px;
-  left: 0;
-  z-index: 0;
-  width: 100%;
-  height: 24px;
-  overflow: visible;
-  pointer-events: none;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  max-height: min(80vw, 400px);
+  max-width: calc(100% - 48px);
+  transform: translateX(-50%);
+  border-radius: 48px;
+  object-fit: cover;
 }
-.nightglass-player-actions__notch path {
-  fill: none;
-  stroke: rgb(var(--color-border) / 0.72);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+.ns-player__countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
 }
-.nightglass-player-actions > button,
-.nightglass-player-actions > span {
-  position: relative;
-  z-index: 1;
+.ns-player__minutes {
+  font-size: clamp(3.5rem, 13.5vh, 7rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--md-primary));
 }
-.nightglass-player-actions > button {
-  border-radius: 14px;
-  transition: color 180ms ease, background 180ms ease, transform 180ms ease;
+.ns-player__deck {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 49vh;
+  background-color: rgb(var(--md-surface));
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
 }
-.nightglass-player-actions > button:active {
-  transform: scale(0.94);
-  background: rgb(var(--color-fg) / 0.08);
+.ns-player__title {
+  font-size: clamp(1.5rem, 3.6vh, 1.875rem);
 }
-.synthwave-playhead {
-  width: 3px;
-  height: 18px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, transparent 0%, rgb(var(--color-success)) 18%, rgb(var(--color-info)) 50%, rgb(var(--color-accent)) 82%, transparent 100%);
-  box-shadow: 0 0 7px rgb(4 209 249 / 0.72), 0 0 13px rgb(55 244 153 / 0.2);
+.ns-player__tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 8px 12px 0;
+}
+.ns-player__tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  border-radius: 20px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.fullscreen #playerControls {
-  width: 100%;
-  padding-left: 24px;
-  padding-right: 24px;
-  bottom: 78px;
-  left: 0;
+/* Short phones: the number and its label share a line so the buttons keep clear of the wave. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .ns-player {
+    --ns-deck-height: 88px;
+  }
+  .ns-player__countdown .ns-title {
+    max-width: none !important;
+    font-size: 1.25rem;
+  }
+  .ns-player__countdown > div {
+    margin-top: 8px;
+  }
+  .ns-player__deck {
+    min-height: 0;
+  }
 }
-.fullscreen #playerControls .jump-icon {
-  font-size: 2.4rem;
-  border: 1px solid rgb(var(--color-border) / 0.5);
-  border-radius: 16px;
-  background: rgb(var(--color-bg) / 0.14);
+
+/* Sideways there is no height to stack in, so cover and controls sit side by side. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .ns-player {
+    --ns-deck-height: 88px;
+    display: grid;
+    grid-template: 64px 64px 1fr / 42% 1fr;
+    background: linear-gradient(90deg, rgb(var(--md-surface)) 42%, var(--ns-below) 42%);
+  }
+  .ns-player > header {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .ns-player__cover,
+  .ns-player__countdown {
+    grid-area: 2 / 1 / 4 / 2;
+    padding-bottom: 16px;
+  }
+  .ns-player__cover img {
+    border-radius: 28px;
+  }
+  .ns-player__wave {
+    grid-area: 1 / 2 / 2 / 3;
+    --ns-below: transparent;
+    margin: 0 56px 0 16px;
+  }
+  .ns-player__deck {
+    grid-area: 2 / 2 / 4 / 3;
+    min-height: 0;
+    margin-top: 0;
+  }
 }
-.fullscreen #playerControls .next-icon {
-  font-size: 2rem;
-  border-radius: 16px;
-  background: rgb(var(--color-bg) / 0.14);
+
+.ns-player-enter-active,
+.ns-player-leave-active {
+  transition: transform var(--motion-sheet) var(--ease-night-out);
 }
-.fullscreen #playerControls .next-icon .ph-icon {
-  height: 2rem;
-  width: 2rem;
+.ns-player-enter,
+.ns-player-leave-to {
+  transform: translateY(100%);
 }
-.fullscreen #playerControls .play-btn {
-  height: 65px;
-  width: 65px;
-  min-width: 65px;
-  min-height: 65px;
-}
-.fullscreen #playerControls .play-btn .material-symbols {
-  font-size: 2.1rem;
-}
-.fullscreen #playerControls .play-btn .ph-icon {
-  height: 2.1rem;
-  width: 2.1rem;
+[data-motion='reduced'] .ns-player-enter,
+[data-motion='reduced'] .ns-player-leave-to {
+  transform: none;
 }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <textarea ref="input" v-model="inputValue" :rows="rows" :readonly="readonly" :disabled="disabled" :placeholder="placeholder" class="py-2 px-3 rounded bg-primary text-fg focus:outline-none" :class="transparent ? '' : 'border border-border'" @change="change" />
+  <textarea ref="input" class="ns-field py-3" :value="value" :rows="rows" :readonly="readonly" :disabled="disabled" :placeholder="placeholder" @input="$emit('input', $event.target.value)" @change="$emit('change', $event.target.value)" />
 </template>
 
 <script>
@@ -12,42 +12,12 @@ export default {
       type: Number,
       default: 2
     },
-    transparent: Boolean,
     disabled: Boolean
   },
-  data() {
-    return {}
-  },
-  computed: {
-    inputValue: {
-      get() {
-        return this.value
-      },
-      set(val) {
-        this.$emit('input', val)
-      }
-    }
-  },
   methods: {
-    change(e) {
-      this.$emit('change', e.target.value)
-    },
     blur() {
-      if (this.$refs.input && this.$refs.input.blur) {
-        this.$refs.input.blur()
-      }
+      this.$refs.input?.blur()
     }
-  },
-  mounted() {}
+  }
 }
 </script>
-
-<style scoped>
-textarea {
-  border-style: inherit !important;
-}
-textarea:read-only {
-  color: #aaa;
-  background-color: #444;
-}
-</style>

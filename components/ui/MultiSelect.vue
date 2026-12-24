@@ -6,12 +6,12 @@
         <div ref="inputWrapper" style="min-height: 36px" class="flex-wrap relative w-full shadow-sm flex items-center border border-border rounded px-2 py-1" :class="wrapperClass" @click.stop.prevent="clickWrapper" @mouseup.stop.prevent @mousedown.prevent>
           <div v-for="item in selected" :key="item" class="rounded-full px-2 py-1 mx-0.5 my-0.5 text-xs bg-bg flex flex-nowrap break-all items-center relative">
             <div v-if="!disabled" class="w-full h-full rounded-full absolute top-0 left-0 px-1 bg-bg bg-opacity-75 flex items-center justify-end opacity-0 hover:opacity-100">
-              <span v-if="showEdit" class="material-symbols text-fg hover:text-warning cursor-pointer" style="font-size: 1.1rem" @click.stop="editItem(item)">edit</span>
-              <span class="material-symbols text-fg hover:text-error cursor-pointer" style="font-size: 1.1rem" @click.stop="removeItem(item)">close</span>
+              <ui-icon name="edit" v-if="showEdit" class="text-fg hover:text-warning cursor-pointer" style="font-size: 1.1rem" @click.stop="editItem(item)" />
+              <ui-icon name="close" class="text-fg hover:text-error cursor-pointer" style="font-size: 1.1rem" @click.stop="removeItem(item)" />
             </div>
             {{ item }}
           </div>
-          <input v-show="!readonly" ref="input" v-model="textInput" :disabled="disabled" style="min-width: 40px; width: 40px" class="h-full bg-primary focus:outline-none px-1" @keydown="keydownInput" @focus="inputFocus" @blur="inputBlur" />
+          <input v-show="!readonly" ref="input" v-model="textInput" :disabled="disabled" style="min-width: 40px; width: 40px" class="h-full bg-surface-container-high focus:outline-none px-1" @keydown="keydownInput" @focus="inputFocus" @blur="inputBlur" />
         </div>
       </form>
 
@@ -22,7 +22,7 @@
               <span class="font-normal ml-3 block truncate">{{ item }}</span>
             </div>
             <span v-if="selected.includes(item)" class="text-warning absolute inset-y-0 right-0 flex items-center pr-4">
-              <span class="material-symbols text-xl">checkmark</span>
+              <ui-icon name="check" class="text-xl" />
             </span>
           </li>
         </template>
@@ -82,7 +82,7 @@ export default {
     wrapperClass() {
       var classes = []
       if (this.disabled) classes.push('bg-secondary')
-      else classes.push('bg-primary')
+      else classes.push('bg-surface-container-high')
       if (!this.readonly) classes.push('cursor-text')
       return classes.join(' ')
     },

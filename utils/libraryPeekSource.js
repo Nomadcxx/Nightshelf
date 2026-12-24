@@ -20,8 +20,8 @@ export const PEEK_EDGE_MARGIN = 16
 export const PEEK_GAP = 12
 
 /** Vertical space one action row occupies, plus the panel's own padding. */
-const PEEK_ACTION_ROW_HEIGHT = 48
-const PEEK_PANEL_HEADER_HEIGHT = 64
+const PEEK_ACTION_ROW_HEIGHT = 53
+const PEEK_PANEL_HEADER_HEIGHT = 100
 const PEEK_PANEL_PADDING = 16
 
 /** How much bigger the lifted cover is than the card, before clamping. */

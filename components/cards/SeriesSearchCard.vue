@@ -1,11 +1,5 @@
 <template>
-  <div class="flex h-full px-1 overflow-hidden">
-    <covers-group-cover :name="name" :book-items="bookItems" :width="80" :height="60" :book-cover-aspect-ratio="bookCoverAspectRatio" />
-    <div class="flex-grow px-2 seriesSearchCardContent h-full">
-      <p class="truncate text-sm text-fg">{{ name }}</p>
-      <p class="font-mono text-xxs uppercase tracking-wide text-fg-muted">{{ bookItems.length }} books</p>
-    </div>
-  </div>
+  <div class="flex items-center gap-4 min-h-[72px] py-2 rounded-2xl"><covers-group-cover :name="name" :book-items="bookItems" :width="88" :height="56" class="flex-none rounded-2xl" /><div class="min-w-0"><p class="font-bold truncate">{{ name }}</p><p class="text-on-surface-variant">{{ bookItems.length === 1 ? $strings.LabelOneBook : $getString('LabelBooksCount', [bookItems.length]) }}</p></div></div>
 </template>
 
 <script>
@@ -36,11 +30,3 @@ export default {
 }
 </script>
 
-<style>
-.seriesSearchCardContent {
-  width: calc(100% - 80px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-</style>

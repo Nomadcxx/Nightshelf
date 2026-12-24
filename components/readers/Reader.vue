@@ -4,14 +4,14 @@
     <div class="w-full px-2 fixed top-0 left-0 z-30 transition-transform bg-bg text-fg" :class="`${showingToolbar ? 'translate-y-0' : '-translate-y-36'} ${isIos ? 'pt-14 h-36' : 'pt-10 h-32'}`" :style="{ boxShadow: showingToolbar ? '0px 8px 8px #11111155' : '' }" @touchstart.stop @mousedown.stop @touchend.stop @mouseup.stop>
       <div class="flex items-center mb-2">
         <button type="button" class="inline-flex mx-2" @click.stop="show = false">
-          <span class="material-symbols text-3xl text-fg">chevron_left</span>
+          <ui-icon name="chevron_left" class="text-3xl text-fg" />
         </button>
         <div class="flex-grow" />
         <button v-if="isEpub" type="button" class="inline-flex mx-2" @click.stop="clickTOCBtn">
-          <span class="material-symbols text-2xl text-fg">format_list_bulleted</span>
+          <ui-icon name="format_list_bulleted" class="text-2xl text-fg" />
         </button>
         <button v-if="isEpub" type="button" class="inline-flex mx-2" @click.stop="clickSettingsBtn">
-          <span class="material-symbols text-2xl text-fg">settings</span>
+          <ui-icon name="settings" class="text-2xl text-fg" />
         </button>
       </div>
 
@@ -26,7 +26,7 @@
       <div class="flex items-end justify-between h-20 px-4 pb-2">
         <h1 class="text-lg">{{ $strings.HeaderTableOfContents }}</h1>
         <button class="flex" @click.stop="showTOCModal = false">
-          <span class="material-symbols">close</span>
+          <ui-icon name="close" />
         </button>
       </div>
 
@@ -56,7 +56,7 @@
         <div class="flex items-end justify-between h-14 px-4 pb-2 mb-6">
           <h1 class="text-lg">{{ $strings.HeaderEreaderSettings }}</h1>
           <button class="flex" @click="showSettingsModal = false">
-            <span class="material-symbols">close</span>
+            <ui-icon name="close" />
           </button>
         </div>
         <div class="w-full overflow-y-auto overflow-x-hidden h-[calc(75vh-85px)] min-h-[320px] short:min-h-0 short:h-[calc(100vh-85px)]">
@@ -491,13 +491,13 @@ export default {
     },
     registerListeners() {
       this.$eventBus.$on('close-ebook', this.closeEvt)
-      document.body.addEventListener('touchstart', this.touchstart)
-      document.body.addEventListener('touchend', this.touchend)
+      document.body.addEventListener('touchstart', this.touchstart, { passive: true })
+      document.body.addEventListener('touchend', this.touchend, { passive: true })
       this.initWatchVolume()
       this.initKeepScreenAwake()
     },
     unregisterListeners() {
-      this.$eventBus.$on('close-ebook', this.closeEvt)
+      this.$eventBus.$off('close-ebook', this.closeEvt)
       document.body.removeEventListener('touchstart', this.touchstart)
       document.body.removeEventListener('touchend', this.touchend)
       VolumeButtons.clearWatch().catch((error) => {

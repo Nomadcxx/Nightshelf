@@ -1,34 +1,17 @@
 <template>
-  <div class="w-full h-full py-6 px-4">
-    <div class="flex items-center mb-2">
-      <p class="text-base font-semibold">{{ $strings.LabelFolder }}: {{ folderName }}</p>
-      <div class="flex-grow" />
-
-      <span v-if="dialogItems.length" class="material-symbols text-2xl" @click="showDialog = true">more_vert</span>
+  <div class="w-full h-full overflow-y-auto px-3 pt-2 pb-6">
+    <div class="flex items-center pl-3 mb-3">
+      <div class="flex-1 min-w-0"><h2 class="ns-section-title truncate">{{ folderName }}</h2><p class="text-on-surface-variant">{{ $strings.LabelMediaType }}: {{ mediaType }} · {{ localLibraryItems.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [localLibraryItems.length]) }}</p></div>
+      <ui-icon-btn v-if="dialogItems.length" icon="more_vert" borderless :aria-label="$strings.ButtonMoreOptions" @click="showDialog = true" />
     </div>
-
-    <p class="text-sm mb-4 text-fg-muted">{{ $strings.LabelMediaType }}: {{ mediaType }}</p>
-
-    <p class="mb-2 text-base text-fg">{{ $strings.HeaderLocalLibraryItems }} ({{ localLibraryItems.length }})</p>
-
-    <div class="w-full media-item-container overflow-y-auto">
-      <template v-for="localLibraryItem in localLibraryItems">
-        <nuxt-link :to="`/localMedia/item/${localLibraryItem.id}`" :key="localLibraryItem.id" class="flex my-1">
-          <div class="w-12 h-12 min-w-12 min-h-12 bg-primary">
-            <img v-if="localLibraryItem.coverPathSrc" :src="localLibraryItem.coverPathSrc" class="w-full h-full object-contain" />
-          </div>
-          <div class="flex-grow px-2">
-            <p class="text-sm">{{ localLibraryItem.media.metadata.title }}</p>
-            <p class="text-xs text-fg-muted">{{ getLocalLibraryItemSubText(localLibraryItem) }}</p>
-          </div>
-          <div class="w-12 h-12 flex items-center justify-center">
-            <span class="material-symbols text-xl text-fg-muted">arrow_right</span>
-          </div>
-        </nuxt-link>
-      </template>
+    <div class="ns-group">
+      <nuxt-link v-for="item in localLibraryItems" :key="item.id" :to="`/localMedia/item/${item.id}`" class="ns-row ns-press">
+        <img :src="item.coverPathSrc || $store.getters['globals/getLibraryItemCoverSrc'](item)" alt="" class="w-14 h-14 rounded-2xl object-cover flex-none" />
+        <span class="flex-1 min-w-0"><span class="block font-bold line-clamp-2">{{ item.media.metadata.title }}</span><span class="block text-on-surface-variant">{{ getLocalLibraryItemSubText(item) }}</span></span>
+        <ui-icon name="chevron_right" />
+      </nuxt-link>
     </div>
-
-    <modals-dialog v-model="showDialog" :items="dialogItems" @action="dialogAction" />
+    <modals-dialog v-model="showDialog" :title="folderName" :items="dialogItems" @action="dialogAction" />
   </div>
 </template>
 
@@ -150,13 +133,3 @@ export default {
 }
 </script>
 
-<style scoped>
-.media-item-container {
-  height: calc(100vh - 210px);
-  max-height: calc(100vh - 210px);
-}
-.playerOpen .media-item-container {
-  height: calc(100vh - 310px);
-  max-height: calc(100vh - 310px);
-}
-</style>

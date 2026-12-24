@@ -1,58 +1,36 @@
 <template>
-  <div class="w-full h-full px-3 py-4 overflow-y-auto overflow-x-hidden relative bg-bg">
-    <div class="flex mb-2">
-      <div class="w-10 min-w-10">
-        <covers-preview-cover :src="coverUrl" :width="40" :book-cover-aspect-ratio="bookCoverAspectRatio" :show-resolution="false" class="md:hidden" />
-      </div>
-      <div class="flex-grow px-2">
-        <div class="-mt-0.5 mb-0.5">
-          <nuxt-link :to="`/item/${libraryItemId}`" class="text-sm text-fg underline">{{ podcast.metadata.title }}</nuxt-link>
+  <div class="w-full h-full overflow-y-auto overflow-x-hidden pb-6">
+    <div class="flex justify-between px-2 h-16 items-center">
+      <ui-icon-btn icon="arrow_back" borderless :aria-label="$strings.ButtonBack" @click="$router.back()" />
+      <ui-icon-btn icon="more_vert" borderless :aria-label="$strings.ButtonMoreOptions" @click="showMoreMenu = true" />
+    </div>
+    <div class="px-6">
+      <div class="flex items-center gap-4">
+        <covers-preview-cover :src="coverUrl" :width="72" :book-cover-aspect-ratio="bookCoverAspectRatio" :show-resolution="false" class="flex-none" />
+        <div class="min-w-0">
+          <nuxt-link :to="`/item/${libraryItemId}`" class="text-lg font-semibold text-primary">{{ podcast.metadata.title }}</nuxt-link>
+          <p v-if="publishedAt" class="text-on-surface-variant">{{ $dateDistanceFromNow(publishedAt) }}</p>
         </div>
-        <p v-if="publishedAt" class="text-xs text-fg-muted">{{ $dateDistanceFromNow(publishedAt) }}</p>
       </div>
+      <h1 class="ns-title text-3xl mt-5">{{ title }}</h1>
+      <p v-if="episodeNumber || season || episodeType" class="mt-2 text-on-surface-variant">{{ [season && `${$strings.LabelSeason} ${season}`, episodeNumber && `${$strings.LabelEpisode} ${episodeNumber}`, episodeType].filter(Boolean).join(' · ') }}</p>
+      <div v-if="progressPercent > 0" class="mt-4" :class="{ 'opacity-40': resettingProgress }">
+        <ui-wave :progress="progressPercent" :width="280" />
+        <p class="mt-1 font-bold">{{ progressPercent < 1 ? $getString('LabelTimeRemaining', [$elapsedPretty(userTimeRemaining)]) : `${$strings.LabelFinished} ${$formatDate(userProgressFinishedAt)}` }}</p>
+      </div>
+      <div class="flex gap-2 mt-5">
+        <ui-btn color="filled" class="flex-1 !min-h-[64px] text-lg" :loading="playerIsStartingForThisMedia" @click="playClick"><ui-icon :name="playerIsPlaying ? 'pause' : 'play_arrow'" fill :size="32" />{{ playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay }}</ui-btn>
+        <ui-btn v-if="showDownload" class="!min-h-[64px]" :disabled="!!downloadItem || startingDownload" :aria-label="$strings.LabelDownload" @click="downloadClick"><ui-icon :name="downloadItem || startingDownload ? 'downloading' : 'download'" :size="28" /></ui-btn>
+      </div>
+      <div class="mt-6 text-lg leading-relaxed default-style description-container" v-html="transformedDescription" />
     </div>
-
-    <p class="text-lg font-semibold">{{ title }}</p>
-
-    <div v-if="episodeNumber || season || episodeType" class="flex py-2 items-center -mx-0.5">
-      <div v-if="episodeNumber" class="px-2 pt-px pb-0.5 mx-0.5 bg-primary bg-opacity-60 rounded-full text-xs font-light text-fg">{{ $strings.LabelEpisode }} #{{ episodeNumber }}</div>
-      <div v-if="season" class="px-2 pt-px pb-0.5 mx-0.5 bg-primary bg-opacity-60 rounded-full text-xs font-light text-fg">{{ $strings.LabelSeason }} #{{ season }}</div>
-      <div v-if="episodeType" class="px-2 pt-px pb-0.5 mx-0.5 bg-primary bg-opacity-60 rounded-full text-xs font-light text-fg capitalize">{{ episodeType }}</div>
-    </div>
-
-    <!-- user progress card -->
-    <div v-if="progressPercent > 0" class="px-4 py-2 bg-primary text-sm font-semibold rounded-md text-fg mt-4 relative" :class="resettingProgress ? 'opacity-25' : ''">
-      <p class="leading-6">{{ $strings.LabelYourProgress }}: {{ Math.round(progressPercent * 100) }}%</p>
-      <p v-if="progressPercent < 1" class="text-fg-muted text-xs">{{ $getString('LabelTimeRemaining', [$elapsedPretty(userTimeRemaining)]) }}</p>
-      <p v-else class="text-fg-muted text-xs">{{ $strings.LabelFinished }} {{ $formatDate(userProgressFinishedAt) }}</p>
-    </div>
-
-    <!-- action buttons -->
-    <div class="flex mt-4 -mx-1">
-      <ui-btn color="success" class="flex items-center justify-center flex-grow mx-1" :loading="playerIsStartingForThisMedia" :padding-x="4" @click="playClick">
-        <span class="material-symbols text-2xl fill">{{ playerIsPlaying ? 'pause' : 'play_arrow' }}</span>
-        <span class="px-1 text-sm">{{ playerIsPlaying ? $strings.ButtonPause : localEpisodeId ? $strings.ButtonPlay : $strings.ButtonStream }}</span>
-      </ui-btn>
-      <ui-btn v-if="showDownload" :color="downloadItem ? 'warning' : 'primary'" class="flex items-center justify-center mx-1" :padding-x="2" @click="downloadClick">
-        <span class="material-symbols text-2xl" :class="downloadItem || startingDownload ? 'animate-pulse' : ''">{{ downloadItem || startingDownload ? 'downloading' : 'download' }}</span>
-      </ui-btn>
-      <ui-btn color="primary" class="flex items-center justify-center mx-1" :padding-x="2" @click="showMoreMenu = true">
-        <span class="material-symbols text-2xl">more_vert</span>
-      </ui-btn>
-    </div>
-
-    <p class="text-sm text-fg mt-1.5 mb-0.5 default-style description-container" v-html="transformedDescription"></p>
-
-    <!-- loading overlay -->
-    <div v-if="processing" class="absolute top-0 left-0 w-full h-full bg-black bg-opacity-30 flex items-center justify-center">
-      <widgets-loading-spinner size="la-lg" />
-    </div>
-
-    <modals-dialog v-model="showMoreMenu" :items="moreMenuItems" @action="moreMenuAction" />
+    <div v-if="processing" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50"><widgets-loading-spinner /></div>
+    <modals-dialog v-model="showMoreMenu" :title="title" :items="moreMenuItems" @action="moreMenuAction" />
   </div>
 </template>
 
 <script>
+import { linkTimestamps, sanitizeHtml } from '@/utils/sanitizeHtml'
 import { Capacitor } from '@capacitor/core'
 import { Dialog } from '@capacitor/dialog'
 import { AbsFileSystem, AbsDownloader } from '@/plugins/capacitor'
@@ -119,7 +97,7 @@ export default {
   mixins: [cellularPermissionHelpers],
   computed: {
     transformedDescription() {
-      return this.parseDescription(this.description)
+      return linkTimestamps(sanitizeHtml(this.description))
     },
     bookCoverAspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
@@ -205,10 +183,9 @@ export default {
     },
     coverUrl() {
       if (this.isLocal) {
-        if (!this.libraryItem.coverContentUrl) return '/book_placeholder_nightshelf.svg'
-        return Capacitor.convertFileSrc(this.libraryItem.coverContentUrl)
+        if (this.libraryItem.coverContentUrl) return Capacitor.convertFileSrc(this.libraryItem.coverContentUrl)
       }
-      return this.$store.getters['globals/getLibraryItemCoverSrcById'](this.libraryItemId)
+      return this.$store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem)
     },
     isPlaying() {
       return this.$store.getters['getIsMediaStreaming'](this.libraryItemId, this.episode.id)
@@ -315,26 +292,6 @@ export default {
     }
   },
   methods: {
-    parseDescription(description) {
-      const timeMarkerLinkRegex = /<a href="#([^"]*?\b\d{1,2}:\d{1,2}(?::\d{1,2})?)">(.*?)<\/a>/g
-      const timeMarkerRegex = /\b\d{1,2}:\d{1,2}(?::\d{1,2})?\b/g
-
-      function convertToSeconds(time) {
-        const timeParts = time.split(':').map(Number)
-        return timeParts.reduce((acc, part, index) => acc * 60 + part, 0)
-      }
-
-      return description
-        .replace(timeMarkerLinkRegex, (match, href, displayTime) => {
-          const time = displayTime.match(timeMarkerRegex)[0]
-          const seekTimeInSeconds = convertToSeconds(time)
-          return `<span class="time-marker cursor-pointer text-info hover:text-info" data-time="${seekTimeInSeconds}">${displayTime}</span>`
-        })
-        .replace(timeMarkerRegex, (match) => {
-          const seekTimeInSeconds = convertToSeconds(match)
-          return `<span class="time-marker cursor-pointer text-info hover:text-info" data-time="${seekTimeInSeconds}">${match}</span>`
-        })
-    },
     async deleteLocalEpisode() {
       await this.$hapticsImpact()
 
@@ -381,7 +338,7 @@ export default {
       }
     },
     async clickPlaybackTime(event) {
-      const startTime = event.target.getAttribute('data-time')
+      const startTime = Number(event.target.dataset.time)
       if (this.playerIsStartingPlayback) return
 
       await this.$hapticsImpact()
@@ -614,9 +571,6 @@ export default {
   },
   beforeDestroy() {
     this.$eventBus.$off('new-local-library-item', this.newLocalLibraryItem)
-    document.querySelectorAll('.time-marker').forEach((marker) => {
-      marker.removeEventListener('click', this.clickPlaybackTime)
-    })
   }
 }
 </script>

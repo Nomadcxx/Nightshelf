@@ -116,24 +116,6 @@ class LocalStorage {
     }
   }
 
-  async setBookshelfNavCollapsed(collapsed) {
-    try {
-      await Preferences.set({ key: 'bookshelfNavCollapsed', value: collapsed ? '1' : '0' })
-    } catch (error) {
-      console.error('[LocalStorage] Failed to set bookshelf navigation state', error)
-    }
-  }
-
-  async getBookshelfNavCollapsed() {
-    try {
-      const obj = (await Preferences.get({ key: 'bookshelfNavCollapsed' })) || {}
-      return obj.value === '1'
-    } catch (error) {
-      console.error('[LocalStorage] Failed to get bookshelf navigation state', error)
-      return false
-    }
-  }
-
   async setLastLibraryId(libraryId) {
     try {
       await Preferences.set({ key: 'lastLibraryId', value: libraryId })

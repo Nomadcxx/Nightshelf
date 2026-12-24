@@ -1,31 +1,14 @@
 <template>
-  <modals-modal v-model="show" width="100%" height="100%" max-width="100%">
-    <template #outer>
-      <div class="absolute top-8 left-4 z-40">
-        <p class="text-fg text-2xl truncate">Feed Episodes</p>
-      </div>
-    </template>
-    <div class="w-full h-full overflow-hidden absolute top-0 left-0 flex items-center justify-center" @click="show = false">
-      <div class="feed-content w-full overflow-x-hidden overflow-y-auto bg-bg rounded-lg border border-fg border-opacity-20" @click.stop.prevent>
-        <template v-for="(episode, index) in episodes">
-          <div :key="index" class="relative" :class="itemEpisodeMap[episode.enclosure.url] ? 'bg-primary bg-opacity-40' : selectedEpisodes[String(index)] ? 'bg-success bg-opacity-10' : index % 2 == 0 ? 'bg-primary bg-opacity-25' : 'bg-primary bg-opacity-5'" @click="selectEpisode(episode, index)">
-            <div class="absolute top-0 left-0 h-full flex items-center p-2">
-              <span v-if="itemEpisodeMap[episode.enclosure.url]" class="material-symbols text-success text-xl">download_done</span>
-              <ui-checkbox v-else v-model="selectedEpisodes[String(index)]" small checkbox-bg="primary" border-color="gray-600" />
-            </div>
-            <div class="pl-9 pr-2 py-2 border-b border-fg border-opacity-10">
-              <p v-if="episode.episode" class="font-semibold text-fg text-xs">#{{ episode.episode }}</p>
-              <p class="break-words mb-1 text-sm">{{ episode.title }}</p>
-              <p v-if="episode.subtitle" class="break-words mb-1 text-xs text-fg-muted episode-subtitle">{{ episode.subtitle }}</p>
-              <p class="text-xxs text-fg-muted">{{ $getString('LabelPublishedDate', [episode.publishedAt ? $dateDistanceFromNow(episode.publishedAt) : $strings.LabelUnknown]) }}</p>
-            </div>
-          </div>
-        </template>
-      </div>
-      <div class="absolute bottom-6 left-0 w-full flex items-center" style="height: 50px">
-        <ui-btn class="w-full" :disabled="!episodesSelected.length" color="success" @click.stop="downloadEpisodes">{{ episodesSelected.length ? `Add ${episodesSelected.length} Episode(s) to Server` : 'No Episodes Selected' }}</ui-btn>
-      </div>
-    </div>
+  <modals-modal v-model="show" sheet :title="$strings.HeaderEpisodes" :processing="processing">
+    <button v-for="(episode, index) in episodes" :key="index" type="button" role="checkbox" class="ns-row ns-press !items-start !py-3" :aria-checked="itemEpisodeMap[episode.enclosure.url] || selectedEpisodes[String(index)] ? 'true' : 'false'" :disabled="itemEpisodeMap[episode.enclosure.url]" @click="selectEpisode(episode, index)">
+      <ui-icon :name="itemEpisodeMap[episode.enclosure.url] ? 'download_done' : selectedEpisodes[String(index)] ? 'check_circle' : 'radio_button_unchecked'" :fill="!!selectedEpisodes[String(index)]" class="mt-0.5 text-primary" />
+      <span class="flex-1 min-w-0">
+        <span class="block font-bold break-words">{{ episode.episode ? `${episode.episode}. ` : '' }}{{ episode.title }}</span>
+        <span v-if="episode.subtitle" class="block text-on-surface-variant line-clamp-2">{{ episode.subtitle }}</span>
+        <span class="block text-sm text-on-surface-variant">{{ $getString('LabelPublishedDate', [episode.publishedAt ? $dateDistanceFromNow(episode.publishedAt) : $strings.LabelUnknown]) }}</span>
+      </span>
+    </button>
+    <div class="sticky bottom-0 px-6 pt-3 pb-1 bg-surface-container-high"><ui-btn color="filled" class="w-full" :loading="processing" :disabled="!episodesSelected.length" @click="downloadEpisodes">{{ $getString('ButtonAddEpisodesToServer', [episodesSelected.length]) }}</ui-btn></div>
   </modals-modal>
 </template>
 
@@ -128,10 +111,3 @@ export default {
 }
 </script>
 
-<style>
-.feed-content {
-  height: calc(100vh - 150px);
-  max-height: calc(100vh - 150px);
-  margin-top: 5px;
-}
-</style>

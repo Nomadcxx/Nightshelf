@@ -1,36 +1,28 @@
 <template>
-  <div class="w-full relative z-20">
-    <div class="w-full min-h-12 bg-secondary border-b border-border relative">
-      <div id="bookshelf-toolbar" class="absolute top-0 left-0 w-full h-full z-20 flex items-center px-2">
-        <div class="flex items-center w-full text-sm">
-          <p v-show="!selectedSeriesName" class="font-mono text-xs uppercase tracking-[0.14em] text-fg">
-            <span class="text-chrome">{{ $formatNumber(totalEntities) }}</span>
-            <span class="text-fg-muted"> // </span>
-            <span>{{ entityTitle }}</span>
-          </p>
-          <p v-show="selectedSeriesName" class="ml-1 truncate text-sm">{{ selectedSeriesName }} ({{ $formatNumber(totalEntities) }})</p>
-          <div class="flex-grow" />
-          <ui-icon-btn v-if="page == 'library'" class="text-fg-muted" borderless large :aria-label="$strings.ButtonChangeLibraryView" :icon="libraryModeIcon" @click="showViewModeModal = true" />
-          <ui-icon-btn v-else-if="seriesBookPage" class="text-fg-muted" borderless large :aria-label="$strings.ButtonChangeLibraryView" :icon="!bookshelfListView ? 'view_list' : 'grid_view'" @click="changeView" />
-          <template v-if="page === 'library'">
-            <div class="relative flex items-center">
-              <ui-icon-btn class="text-fg-muted" borderless large :aria-label="$strings.ButtonFilterLibrary" icon="filter_alt" @click="showFilterModal = true" />
-              <div v-show="hasFilters" class="absolute top-2 right-1 w-1 h-4 bg-success z-10 pointer-events-none" aria-hidden="true" />
-            </div>
-            <ui-icon-btn class="text-fg-muted" borderless large :aria-label="$strings.ButtonSortLibrary" icon="sort" @click="showSortModal = true" />
-          </template>
-          <ui-icon-btn v-if="seriesBookPage" class="text-fg-muted" borderless large :aria-label="$strings.LabelDownload" icon="download" @click="downloadSeries" />
-          <ui-icon-btn v-if="(page == 'library' && isBookLibrary) || seriesBookPage" class="text-fg-muted" borderless large :aria-label="$strings.ButtonMoreOptions" icon="more_vert" @click="showMoreMenuDialog = true" />
-        </div>
+  <div class="w-full">
+    <div class="flex items-center gap-0.5 pl-6 pr-2 py-1">
+      <div class="min-w-0 flex-1">
+        <h1 v-if="!seriesBookPage" class="ns-title text-[2rem] truncate">{{ entityTitle }}</h1>
+        <p class="text-on-surface-variant" :class="seriesBookPage ? 'text-lg' : ''">{{ countText }}</p>
       </div>
+      <template v-if="showsAllItems">
+        <ui-icon-btn borderless :aria-label="$strings.ButtonChangeLibraryView" :icon="libraryModeIcon" @click="showViewModeModal = true" />
+        <ui-icon-btn :borderless="!hasFilters" :fill="hasFilters" :aria-label="$strings.ButtonFilterLibrary" icon="filter_alt" @click="showFilterModal = true" />
+        <ui-icon-btn borderless :aria-label="$strings.ButtonSortLibrary" icon="sort" @click="showSortModal = true" />
+      </template>
+      <template v-if="seriesBookPage">
+        <ui-icon-btn borderless :aria-label="$strings.ButtonChangeLibraryView" :icon="!bookshelfListView ? 'view_list' : 'grid_view'" @click="changeView" />
+        <ui-icon-btn borderless :aria-label="$strings.LabelDownload" icon="download" @click="downloadSeries" />
+      </template>
+      <ui-icon-btn v-if="isBookLibrary && (showsAllItems || seriesBookPage)" borderless :aria-label="$strings.ButtonMoreOptions" icon="more_vert" @click="showMoreMenuDialog = true" />
     </div>
 
-    <home-library-genre-chips v-if="page === 'library' && isBookLibrary" :filter-by="settings.mobileFilterBy || 'all'" @change="applyGenreChip" />
+    <home-library-genre-chips v-if="showsAllItems && isBookLibrary" :filter-by="settings.mobileFilterBy || 'all'" @change="applyGenreChip" />
 
     <modals-order-modal v-model="showSortModal" :order-by.sync="settings.mobileOrderBy" :descending.sync="settings.mobileOrderDesc" @change="updateOrder" />
     <modals-filter-modal v-model="showFilterModal" :filter-by.sync="settings.mobileFilterBy" @change="updateFilter" />
     <modals-library-view-mode-modal v-model="showViewModeModal" :mode="libraryViewMode" @select="setLibraryViewMode" />
-    <modals-dialog v-model="showMoreMenuDialog" :items="menuItems" @action="clickMenuAction" />
+    <modals-dialog v-model="showMoreMenuDialog" :title="$strings.ButtonMoreOptions" :items="menuItems" @action="clickMenuAction" />
   </div>
 </template>
 
@@ -47,6 +39,23 @@ export default {
     }
   },
   computed: {
+    librarySection() {
+      return this.$store.state.globals.librarySection
+    },
+    showsAllItems() {
+      return this.page === 'library' && this.librarySection === 'all'
+    },
+    countText() {
+      if (!this.totalEntities) return ''
+      const count = this.$formatNumber(this.totalEntities)
+      if (this.page === 'series' && !this.seriesBookPage) return this.$getString('LabelSeriesCount', [count])
+      if (this.page === 'categories') return this.$getString('LabelCategoriesCount', [count])
+      if (this.page === 'authors') return this.$getString('LabelAuthorsCount', [count])
+      if (this.page === 'collections') return this.$getString('LabelCollectionsCount', [count])
+      if (this.page === 'playlists') return this.$getString('LabelPlaylistsCount', [count])
+      if (this.isPodcast) return this.$getString('LabelItemsCount', [this.$formatNumber(this.totalEntities)])
+      return this.totalEntities === 1 ? this.$strings.LabelOneBook : this.$getString('LabelBooksCount', [this.$formatNumber(this.totalEntities)])
+    },
     bookshelfListView: {
       get() {
         return this.$store.state.globals.bookshelfListView
@@ -71,7 +80,7 @@ export default {
       return this.currentLibraryMediaType === 'book'
     },
     hasFilters() {
-      return this.$store.getters['user/getUserSetting']('mobileFilterBy') !== 'all'
+      return (this.$store.getters['user/getUserSetting']('mobileFilterBy') || 'all') !== 'all'
     },
     page() {
       var routeName = this.$route.name || ''
@@ -85,6 +94,8 @@ export default {
     },
     entityTitle() {
       if (this.page === 'library') {
+        if (this.librarySection === 'progress') return this.$strings.LabelInProgress
+        if (this.librarySection === 'downloaded') return this.$strings.LabelDownloaded
         return this.isPodcast ? this.$strings.LabelPodcasts : this.$strings.LabelBooks
       } else if (this.page === 'playlists') {
         return this.$strings.ButtonPlaylists
@@ -92,16 +103,12 @@ export default {
         return this.$strings.LabelSeries
       } else if (this.page === 'collections') {
         return this.$strings.ButtonCollections
+      } else if (this.page === 'categories') {
+        return this.$strings.LabelCategories
       } else if (this.page === 'authors') {
         return this.$strings.LabelAuthors
       }
       return ''
-    },
-    selectedSeriesName() {
-      if (this.page === 'series' && this.$route.params.id && this.$store.state.globals.series) {
-        return this.$store.state.globals.series.name
-      }
-      return null
     },
     isPodcast() {
       return this.$store.getters['libraries/getCurrentLibraryMediaType'] === 'podcast'
@@ -192,9 +199,3 @@ export default {
   }
 }
 </script>
-
-<style>
-#bookshelf-toolbar {
-  box-shadow: 0 2px 6px rgb(var(--color-bg) / 0.35);
-}
-</style>

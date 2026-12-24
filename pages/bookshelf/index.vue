@@ -1,46 +1,27 @@
 <template>
-  <div class="w-full h-full min-h-full relative">
-    <div v-if="attemptingConnection" class="w-full pt-4 flex items-center justify-center">
-      <widgets-loading-spinner />
-      <p class="pl-4">{{ $strings.MessageAttemptingServerConnection }}</p>
-    </div>
-    <div v-if="shelves.length && isLoading" class="w-full pt-4 flex items-center justify-center">
-      <widgets-loading-spinner />
-      <p class="pl-4">{{ $strings.MessageLoadingServerData }}</p>
-    </div>
+  <div class="w-full h-full" :style="colors">
+    <home-resume-hero v-if="heroEntity" :entity="heroEntity" />
+    <h1 v-else class="ns-title text-[2rem] px-6 pt-6 pb-2">{{ currentLibraryName || $strings.ButtonHome }}</h1>
 
-    <div class="w-full pb-4">
-      <!-- The one thing you're part-way through, stated before any browsing. -->
-      <home-resume-hero v-if="resumeEntity" :entity="resumeEntity" />
+    <p v-if="attemptingConnection" class="flex items-center gap-3 px-6 py-3 text-on-surface-variant" role="status"><widgets-spinner-icon />{{ $strings.MessageAttemptingServerConnection }}</p>
 
-      <template v-for="(shelf, index) in displayedShelves">
-        <bookshelf-shelf :key="shelf.id" :label="getShelfLabel(shelf)" :entities="shelfEntities(shelf)" :type="shelf.type" :style="{ zIndex: shelves.length - index }" />
-      </template>
-    </div>
-
-    <div v-if="!shelves.length && !isLoading" class="absolute top-0 left-0 w-full h-full flex items-center justify-center px-6">
-      <div>
-        <p class="mb-4 text-center font-mono text-sm uppercase tracking-widest text-fg-muted">
-          {{ $strings.MessageBookshelfEmpty }}
-        </p>
-        <div class="w-full" v-if="!user">
-          <div class="flex justify-center items-center mb-3 gap-2">
-            <ui-status-dot tone="offline" :size="8" />
-            <p class="font-mono text-sm text-error">{{ $strings.MessageAudiobookshelfServerNotConnected }}</p>
-          </div>
-        </div>
-        <div class="flex justify-center">
-          <ui-btn v-if="!user" small @click="$router.push('/connect')" class="w-32">{{ $strings.ButtonConnect }}</ui-btn>
-        </div>
+    <div v-if="!shelves.length && !attemptingConnection">
+      <ui-loading-indicator v-if="isLoading" class="mt-16" :text="$strings.MessageLoading" />
+      <div v-else class="flex flex-col items-center gap-4 px-8 py-16 text-center">
+        <p class="text-lg text-on-surface-variant">{{ user ? $strings.MessageBookshelfEmpty : $strings.MessageAudiobookshelfServerNotConnected }}</p>
+        <ui-btn v-if="!user" color="filled" @click="$router.push('/connect')">{{ $strings.ButtonConnect }}</ui-btn>
       </div>
     </div>
-    <div v-else-if="!shelves.length && isLoading && !attemptingConnection" class="absolute top-0 left-0 z-50 w-full h-full flex items-center justify-center">
-      <ui-loading-indicator :text="$strings.MessageLoading" />
+
+    <div class="pb-4">
+      <bookshelf-shelf v-for="shelf in displayedShelves" :key="shelf.id" :shelf-id="shelf.id" :label="getShelfLabel(shelf)" :entities="shelfEntities(shelf)" :type="shelf.type" />
     </div>
   </div>
 </template>
 
 <script>
+import { schemeVars } from '@/utils/coverScheme'
+
 export default {
   props: {},
   data() {
@@ -55,6 +36,12 @@ export default {
     }
   },
   watch: {
+    openEntity: {
+      immediate: true,
+      handler(entity) {
+        this.$store.commit('setHomeShowsPlayer', !!entity)
+      }
+    },
     networkConnected(newVal) {
       // Update shelves when network connect status changes
       console.log(`[categories] Network changed to ${newVal} - fetch categories. ${this.lastServerFetch}/${this.lastLocalFetch}`)
@@ -86,6 +73,10 @@ export default {
     }
   },
   computed: {
+    /** The shelves below the book carry on in its colours. */
+    colors() {
+      return this.heroEntity ? schemeVars(this.$store.getters['globals/screenScheme']) : null
+    },
     user() {
       return this.$store.state.user.user
     },
@@ -114,18 +105,22 @@ export default {
       // load rather than as an empty state.
       return this.shelves.filter((shelf) => this.shelfEntities(shelf).length > 0)
     },
-    /**
-     * The shelf the hero is drawn from — the server's own "continue listening"
-     * grouping, so the hero always agrees with what the API considers in
-     * progress rather than guessing from progress records.
-     */
+    /** The server's own idea of what is in progress, or the device's when offline. */
     continueShelf() {
-      // Matched on either key the server may send, so a change to one does not
-      // silently drop the hero.
-      return this.shelves.find((s) => s.id === 'continue-listening' || s.id === 'continue-reading' || s.labelStringKey === 'LabelContinueListening' || s.labelStringKey === 'LabelContinueReading') || null
+      const ids = ['continue-listening', 'local-books-continue', 'local-episodes-continue', 'continue-reading']
+      return this.shelves.find((shelf) => ids.includes(shelf.id)) || null
     },
-    resumeEntity() {
-      return this.continueShelf?.entities?.[0] || null
+    /** What is open in the player, in the shape shelves use. */
+    openEntity() {
+      const session = this.$store.state.currentPlaybackSession
+      if (!session) return null
+      const item = session.libraryItem ? { ...session.libraryItem, localLibraryItem: session.localLibraryItem || null } : session.localLibraryItem && { ...session.localLibraryItem, isLocal: true }
+      if (!item) return null
+      const episodeId = session.libraryItem ? session.episodeId : session.localEpisodeId
+      return episodeId ? { ...item, recentEpisode: { id: episodeId, title: session.displayTitle, duration: session.duration } } : item
+    },
+    heroEntity() {
+      return this.openEntity || this.continueShelf?.entities?.[0] || null
     },
     attemptingConnection() {
       return this.$store.state.attemptingConnection
@@ -135,14 +130,11 @@ export default {
     }
   },
   methods: {
-    /**
-     * The hero already shows the first continue-listening item, so the rail
-     * beneath it starts at the second — otherwise the same cover appears twice
-     * within one screen.
-     */
+    /** The hero's own item is left out of the continue shelf, so no cover appears twice. */
     shelfEntities(shelf) {
-      if (this.resumeEntity && shelf === this.continueShelf) return shelf.entities.slice(1)
-      return shelf.entities
+      if (shelf !== this.continueShelf || !this.heroEntity) return shelf.entities
+      const key = (entity) => entity.recentEpisode?.id || entity.id
+      return shelf.entities.filter((entity) => key(entity) !== key(this.heroEntity))
     },
     getShelfLabel(shelf) {
       if (shelf.labelStringKey && this.$strings[shelf.labelStringKey]) return this.$strings[shelf.labelStringKey]
@@ -333,6 +325,7 @@ export default {
     this.fetchCategories()
   },
   beforeDestroy() {
+    this.$store.commit('setHomeShowsPlayer', false)
     this.removeListeners()
   }
 }

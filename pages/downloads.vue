@@ -1,43 +1,29 @@
 <template>
-  <div class="w-full h-full py-6 px-4 overflow-y-auto">
-    <p class="mb-2 text-base text-fg">{{ $strings.HeaderDownloads }} ({{ localLibraryItems.length }})</p>
+  <div class="w-full h-full overflow-y-auto px-3 pb-6">
+    <h1 class="ns-title text-[2rem] px-3 pt-6">{{ $strings.HeaderDownloads }}</h1>
+    <p v-if="localLibraryItems.length" class="px-3 pt-1 pb-4 text-on-surface-variant">{{ localLibraryItems.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [localLibraryItems.length]) }} · {{ $bytesPretty(localLibraryItems.reduce((sum, item) => sum + item.size, 0)) }}</p>
 
-    <!-- Local-only view: the list comes from the device database, so offline and
-         error do not apply here. Empty is the one state worth stating. -->
+    <nuxt-link v-if="downloading.length" to="/downloading" class="ns-row ns-press rounded-3xl bg-secondary-container text-on-secondary-container mb-3"><widgets-spinner-icon /><span class="flex-1 font-bold">{{ $getString('MessageDownloading', [downloading.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [downloading.length])]) }}</span><ui-icon name="chevron_right" /></nuxt-link>
     <ui-state-message v-if="!localLibraryItems.length" state="empty" title-key="MessageNoDownloads" body-key="MessageNoDownloadsHint" />
 
-    <div class="w-full">
-      <template v-for="(mediaItem, num) in localLibraryItems">
-        <div :key="mediaItem.id" class="w-full">
-          <nuxt-link :to="`/localMedia/item/${mediaItem.id}`" class="flex items-center">
-            <div class="w-16 h-16 min-w-16 min-h-16 flex-none bg-primary relative">
-              <img v-if="mediaItem.coverPathSrc" :src="mediaItem.coverPathSrc" class="w-full h-full object-contain" />
-            </div>
-            <div class="px-2 flex-grow">
-              <p class="text-sm">{{ mediaItem.media.metadata.title }}</p>
-              <p v-if="mediaItem.mediaType == 'book'" class="text-xs text-fg-muted">{{ mediaItem.media.tracks.length }} {{ $strings.LabelTracks }}</p>
-              <p v-else-if="mediaItem.mediaType == 'podcast'" class="text-xs text-fg-muted">{{ mediaItem.media.episodes.length }} {{ $strings.HeaderEpisodes }}</p>
-              <p v-if="mediaItem.size" class="text-xs text-fg-muted">{{ $bytesPretty(mediaItem.size) }}</p>
-            </div>
-            <div class="w-12 h-12 flex items-center justify-center">
-              <span class="material-symbols text-2xl text-fg-muted">chevron_right</span>
-            </div>
-          </nuxt-link>
-          <div v-if="num + 1 < localLibraryItems.length" class="flex border-t border-fg/10 my-3" />
-        </div>
-      </template>
+    <div class="grid gap-2">
+      <cards-item-row v-for="item in localLibraryItems" :key="item.id" :entity="item">
+        <ui-icon-btn icon="more_vert" borderless class="-mr-2 -ml-1" :aria-label="$strings.ButtonMoreOptions" @click="$router.push(`/localMedia/item/${item.id}`)" />
+      </cards-item-row>
     </div>
-    <div v-if="localLibraryItems.length" class="mt-4 text-sm text-fg-muted">{{ $strings.LabelTotalSize }}: {{ $bytesPretty(localLibraryItems.reduce((acc, item) => acc + item.size, 0)) }}</div>
   </div>
 </template>
 
 <script>
-import { Capacitor } from '@capacitor/core'
-
 export default {
   data() {
     return {
       localLibraryItems: []
+    }
+  },
+  computed: {
+    downloading() {
+      return this.$store.state.globals.itemDownloads
     }
   },
   methods: {
@@ -54,8 +40,7 @@ export default {
       const itemIndex = this.localLibraryItems.findIndex((li) => li.id === item.id)
       const newItemObj = {
         ...item,
-        size: this.getSize(item),
-        coverPathSrc: item.coverContentUrl ? Capacitor.convertFileSrc(item.coverContentUrl) : null
+        size: this.getSize(item)
       }
       if (itemIndex >= 0) {
         this.localLibraryItems.splice(itemIndex, 1, newItemObj)
@@ -66,11 +51,9 @@ export default {
     async init() {
       var items = (await this.$db.getLocalLibraryItems()) || []
       this.localLibraryItems = items.map((lmi) => {
-        console.log('Local library item', JSON.stringify(lmi))
         return {
           ...lmi,
-          size: this.getSize(lmi),
-          coverPathSrc: lmi.coverContentUrl ? Capacitor.convertFileSrc(lmi.coverContentUrl) : null
+          size: this.getSize(lmi)
         }
       })
     }

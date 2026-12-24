@@ -1,15 +1,16 @@
 <template>
-  <div class="w-full layout-wrapper bg-bg">
-    <app-appbar />
-    <div id="content" class="overflow-hidden relative" :class="isPlayerOpen ? 'playerOpen' : ''">
+  <div class="layout-wrapper bg-surface" :style="{ borderTopColor: chromeColor }">
+    <app-top-bar />
+    <main id="content" class="relative">
       <Nuxt :key="currentLang" />
-    </div>
-    <app-audio-player-container ref="streamContainer" />
+    </main>
+    <app-audio-player-container ref="streamContainer" class="flex-none" />
+    <app-bottom-nav v-if="$route.name !== 'connect'" />
+    <widgets-download-progress-indicator />
     <modals-libraries-modal />
     <modals-playlists-add-create-modal />
     <modals-select-local-folder-modal />
     <modals-rssfeeds-rss-feed-modal />
-    <app-side-drawer :key="currentLang" />
     <readers-reader />
     <!-- Mounted once here, not per card: a virtualised shelf recycles the card
          that opened Peek while the overlay is still on screen. -->
@@ -91,6 +92,9 @@ export default {
     }
   },
   computed: {
+    chromeColor() {
+      return this.$store.getters['globals/chromeColor']
+    },
     resolvedMotionMode() {
       return this.$store.getters['globals/motionMode']
     },
@@ -188,7 +192,15 @@ export default {
         return
       }
       this.attemptingConnection = true
-
+      try {
+        await this.connectToLastServer()
+      } catch (error) {
+        AbsLogger.error({ tag: 'default', message: `attemptConnection: ${error?.message || error}` })
+      } finally {
+        this.attemptingConnection = false
+      }
+    },
+    async connectToLastServer() {
       const deviceData = await this.$db.getDeviceData()
       let serverConfig = null
       if (deviceData) {
@@ -201,7 +213,6 @@ export default {
 
       if (!serverConfig) {
         // No last server config set
-        this.attemptingConnection = false
         AbsLogger.info({ tag: 'default', message: 'attemptConnection: No last server config set' })
         return
       }
@@ -221,7 +232,6 @@ export default {
       })
 
       if (!authRes) {
-        this.attemptingConnection = false
         return
       }
 
@@ -233,7 +243,6 @@ export default {
         // Check if the server is using the new JWT auth and is still using an old token in the server config
         // If so, redirect to /connect and request to re-login
         if (serverConfig.token === user.token || user.isOldToken) {
-          this.attemptingConnection = false
           AbsLogger.info({ tag: 'default', message: `attemptConnection: Server is using new JWT auth but config is still using an old token (server version: ${serverSettings.version}) (${serverConfig.name})` })
           // Clear last server config
           await this.$store.dispatch('user/logout')
@@ -263,7 +272,6 @@ export default {
 
       AbsLogger.info({ tag: 'default', message: `attemptConnection: Successful connection to last saved server config (${serverConnectionConfig.name})` })
       await this.initLibraries()
-      this.attemptingConnection = false
     },
     itemRemoved(libraryItem) {
       if (this.$route.name.startsWith('item')) {
@@ -304,14 +312,16 @@ export default {
         return
       }
       this.inittingLibraries = true
-      await this.$store.dispatch('libraries/load')
+      try {
+        await this.$store.dispatch('libraries/load')
+        await this.offerLibraryChoice()
 
-      await this.offerLibraryChoice()
-
-      AbsLogger.info({ tag: 'default', message: `initLibraries loading library ${this.currentLibraryName}` })
-      await this.$store.dispatch('libraries/fetch', this.currentLibraryId)
-      this.$eventBus.$emit('library-changed')
-      this.inittingLibraries = false
+        AbsLogger.info({ tag: 'default', message: `initLibraries loading library ${this.currentLibraryName}` })
+        await this.$store.dispatch('libraries/fetch', this.currentLibraryId)
+        this.$eventBus.$emit('library-changed')
+      } finally {
+        this.inittingLibraries = false
+      }
     },
     async syncLocalSessions(isFirstSync) {
       if (!this.user) {

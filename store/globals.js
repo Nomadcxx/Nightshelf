@@ -1,6 +1,17 @@
+import { rememberBook } from '@/utils/coverFallback'
+import { placeholderCover } from '@/utils/placeholderCover'
+import { THEMES, migrateTheme, toHex } from '@/utils/themes'
 import { normalizeMotionPreference, resolveMotionMode } from '@/utils/motionPreference'
 
 export const state = () => ({
+  theme: 'night',
+  // Colours that cover-coloured screens want behind the system bars, newest last.
+  /** Cover schemes of the screens showing one, topmost last. */
+  screenSchemes: [],
+  /** Cover scheme of the bar above the navigation bar, while it is showing. */
+  miniScheme: null,
+  // Which part of the library was last open: progress, downloaded or all.
+  librarySection: 'progress',
   isModalOpen: false,
   itemDownloads: [],
   bookshelfListView: false,
@@ -28,6 +39,22 @@ export const state = () => ({
 })
 
 export const getters = {
+  /** Hex of the colour the screen on top wants behind the status bar, or null for the theme's own. */
+  chromeColor: (state) => {
+    const schemes = state.screenSchemes[state.screenSchemes.length - 1]?.schemes
+    return schemes ? toHex(schemes.field.surface) : null
+  },
+  /** Roles for whatever opens over the screen on top, or null for the theme's own. */
+  screenScheme: (state) => state.screenSchemes[state.screenSchemes.length - 1]?.schemes.deck || null,
+  /** Roles for the navigation bar: it belongs to the book directly above it. */
+  navScheme: (state, getters) => state.miniScheme || getters.screenScheme,
+  /** What is next to each system bar. The bottom one is the navigation bar's colour unless a screen covers it. */
+  systemBarColors: (state, getters) => {
+    const { statusBar, roles } = THEMES[migrateTheme(state.theme)]
+    const covered = state.screenSchemes[state.screenSchemes.length - 1]?.owner === 'player'
+    const bottom = covered ? getters.screenScheme.surface : (getters.navScheme || roles)['surface-container']
+    return { top: getters.chromeColor || statusBar, bottom: toHex(bottom) }
+  },
   // Single source of truth for whether spatial motion runs: 'full' or 'reduced'.
   // Components and the root data-motion attribute both read this, so the app
   // preference and the OS request can never disagree in different places.
@@ -44,16 +71,22 @@ export const getters = {
     },
   getLibraryItemCoverSrc:
     (state, getters, rootState, rootGetters) =>
-    (libraryItem, placeholder, raw = false) => {
-      if (!libraryItem) return placeholder
-      const media = libraryItem.media
-      if (!media || !media.coverPath || media.coverPath === placeholder) return placeholder
+    (libraryItem, raw = false) => {
+      const media = libraryItem?.media
+      const metadata = media?.metadata || {}
+      const book = {
+        title: metadata.title,
+        author: metadata.authorName || metadata.author || (metadata.authors || []).map((author) => author.name).join(', '),
+        ratio: rootGetters['libraries/getBookCoverAspectRatio']
+      }
+      if (!media?.coverPath || libraryItem.isLocal) return placeholderCover(book)
 
       // Absolute URL covers (should no longer be used)
       if (media.coverPath.startsWith('http:') || media.coverPath.startsWith('https:')) return media.coverPath
 
       const serverAddress = rootGetters['user/getServerAddress']
-      if (!serverAddress) return placeholder
+      if (!serverAddress) return placeholderCover(book)
+      rememberBook(libraryItem.id, book)
 
       const lastUpdate = libraryItem.updatedAt || Date.now()
 
@@ -111,6 +144,19 @@ export const actions = {
 }
 
 export const mutations = {
+  setLibrarySection(state, section) {
+    state.librarySection = section
+  },
+  setScreenScheme(state, { owner, schemes }) {
+    const others = state.screenSchemes.filter((entry) => entry.owner !== owner)
+    state.screenSchemes = schemes ? [...others, { owner, schemes }] : others
+  },
+  setMiniScheme(state, scheme) {
+    state.miniScheme = scheme
+  },
+  setTheme(state, theme) {
+    state.theme = theme
+  },
   setIsModalOpen(state, val) {
     state.isModalOpen = val
   },

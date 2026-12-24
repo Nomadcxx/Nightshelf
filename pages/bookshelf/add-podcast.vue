@@ -1,9 +1,9 @@
 <template>
   <div class="w-full h-full relative overflow-hidden">
     <template v-if="!showSelectedFeed">
-      <div class="w-full mx-auto h-20 flex items-center px-2">
+      <div class="w-full h-20 flex items-center px-4">
         <form class="w-full" @submit.prevent="submit">
-          <ui-text-input v-model="searchInput" :disabled="processing || !socketConnected" :placeholder="$strings.MessagePodcastSearchField" text-size="sm" />
+          <ui-text-input v-model="searchInput" :disabled="processing || !socketConnected" :placeholder="$strings.MessagePodcastSearchField" />
         </form>
       </div>
 
@@ -13,21 +13,13 @@
       <div v-else class="w-full mx-auto pb-2 overflow-y-auto overflow-x-hidden h-[calc(100%-85px)]">
         <p v-if="termSearched && !results.length && !processing" class="text-center text-xl">{{ $strings.MessageNoPodcastsFound }}</p>
         <template v-for="podcast in results">
-          <div :key="podcast.id" class="p-2 border-b border-fg border-opacity-10" @click="selectPodcast(podcast)">
-            <div class="flex">
-              <div class="w-8 min-w-8 py-1">
-                <div class="h-8 w-full bg-primary">
-                  <img v-if="podcast.cover" :src="podcast.cover" class="h-full w-full" />
-                </div>
-              </div>
-              <div class="flex-grow pl-2">
-                <p class="text-xs text-fg whitespace-nowrap truncate">{{ podcast.artistName }}</p>
-                <p class="text-xxs text-fg leading-5">{{ podcast.trackCount }} {{ $strings.HeaderEpisodes }}</p>
-              </div>
+          <div :key="podcast.id" class="ns-row ns-press !items-start" role="button" tabindex="0" @click="selectPodcast(podcast)" @keydown.enter="selectPodcast(podcast)">
+            <img v-if="podcast.cover" :src="podcast.cover" alt="" class="w-16 h-16 rounded-2xl object-cover" />
+            <div class="min-w-0 flex-1">
+              <p class="font-bold">{{ podcast.title }}</p>
+              <p class="truncate text-on-surface-variant">{{ podcast.artistName }}</p>
+              <p class="text-sm text-on-surface-variant">{{ podcast.trackCount }} {{ $strings.HeaderEpisodes }} · {{ podcast.genres.join(', ') }}</p>
             </div>
-
-            <p class="text-sm text-fg mb-1">{{ podcast.title }}</p>
-            <p class="text-xs text-fg-muted leading-5">{{ podcast.genres.join(', ') }}</p>
           </div>
         </template>
       </div>
@@ -35,8 +27,8 @@
     <template v-else>
       <div class="flex items-center px-2 h-16">
         <div class="flex items-center" @click="clearSelected">
-          <span class="material-symbols text-2xl text-fg-muted">arrow_back</span>
-          <p class="pl-2 uppercase text-sm font-semibold text-fg-muted leading-4 pb-px">{{ $strings.ButtonBack }}</p>
+          <ui-icon name="arrow_back" class="text-2xl text-fg-muted" />
+          <p class="pl-2 text-sm font-semibold text-fg-muted leading-4 pb-px">{{ $strings.ButtonBack }}</p>
         </div>
       </div>
 

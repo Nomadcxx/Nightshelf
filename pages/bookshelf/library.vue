@@ -1,16 +1,10 @@
 <template>
   <div class="w-full h-full">
-    <div v-if="viewMode === 'rails'" class="w-full py-2">
-      <div v-if="isLoading" class="w-full pt-4 flex items-center justify-center">
-        <widgets-loading-spinner />
-        <p class="pl-4">{{ $strings.MessageLoadingServerData }}</p>
-      </div>
-      <template v-for="(shelf, index) in shelves">
-        <bookshelf-shelf :key="shelf.id" :label="getShelfLabel(shelf)" :entities="shelf.entities" :type="shelf.type" :style="{ zIndex: shelves.length - index }" />
-      </template>
-      <div v-if="!isLoading && !shelves.length" class="px-6 py-12 text-center font-mono text-sm uppercase tracking-widest text-fg-muted">
-        {{ $strings.MessageBookshelfEmpty }}
-      </div>
+    <bookshelf-item-list v-if="section !== 'all'" :section="section" />
+    <div v-else-if="viewMode === 'rails'" class="w-full pb-4">
+      <widgets-loading-spinner v-if="isLoading && !shelves.length" class="mx-auto mt-10" />
+      <bookshelf-shelf v-for="shelf in shelves" :key="shelf.id" :shelf-id="shelf.id" :label="getShelfLabel(shelf)" :entities="shelf.entities" :type="shelf.type" />
+      <ui-state-message v-if="!isLoading && !shelves.length" :state="loadError ? 'error' : 'empty'" @retry="fetchRails" />
     </div>
     <bookshelf-lazy-bookshelf v-else page="books" :view-mode="viewMode" />
   </div>
@@ -23,16 +17,24 @@ export default {
   async asyncData({ store, query }) {
     if (query.filter) {
       await store.dispatch('user/updateUserSettings', { mobileFilterBy: query.filter })
+      store.commit('globals/setLibrarySection', 'all')
     }
   },
   data() {
     return {
       shelves: [],
       isLoading: false,
+      loadError: false,
       fetchRequestId: 0
     }
   },
   computed: {
+    section() {
+      return this.$store.state.globals.librarySection
+    },
+    showsRails() {
+      return this.section === 'all' && this.viewMode === 'rails'
+    },
     viewMode() {
       return this.$store.state.globals.libraryViewMode || 'rails'
     },
@@ -64,14 +66,14 @@ export default {
     }
   },
   watch: {
-    viewMode(mode) {
-      if (mode === 'rails') this.fetchRails()
+    showsRails(shown) {
+      if (shown) this.fetchRails()
     },
     currentLibraryId() {
-      if (this.viewMode === 'rails') this.fetchRails()
+      if (this.showsRails) this.fetchRails()
     },
     libraryItemsQuery() {
-      if (this.viewMode === 'rails') this.fetchRails()
+      if (this.showsRails) this.fetchRails()
     }
   },
   methods: {
@@ -79,9 +81,9 @@ export default {
       if (shelf.labelStringKey && this.$strings[shelf.labelStringKey]) return this.$strings[shelf.labelStringKey]
       return shelf.label
     },
-    getAllItemsLabel(total) {
+    getAllItemsLabel() {
       const label = this.currentLibraryMediaType === 'podcast' ? this.$strings.LabelAllPodcasts : this.$strings.LabelAllBooks
-      return `${label} · ${this.$formatNumber(total)}`
+      return label
     },
     emitTotalEntities(total) {
       this.$eventBus.$emit('bookshelf-total-entities', total)
@@ -94,7 +96,6 @@ export default {
         return
       }
       this.isLoading = true
-      this.emitTotalEntities(0)
 
       const [categories, itemsPayload] = await Promise.all([
         this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/personalized?limit=24&include=rssfeed,numEpisodesIncomplete`).catch(() => null),
@@ -105,6 +106,7 @@ export default {
       this.isLoading = false
 
       const total = getLibraryItemsTotal(itemsPayload)
+      this.loadError = total === null
       if (total === null) {
         this.shelves = []
         this.emitTotalEntities(0)
@@ -115,7 +117,7 @@ export default {
         ? [
             {
               id: 'all-library-items',
-              label: this.getAllItemsLabel(total),
+              label: this.getAllItemsLabel(),
               type: this.currentLibraryMediaType,
               entities: itemsPayload.results
             }
@@ -134,7 +136,7 @@ export default {
   async mounted() {
     const mode = await this.$localStore.getLibraryViewMode()
     this.$store.commit('globals/setLibraryViewMode', mode)
-    if (mode === 'rails') this.fetchRails()
+    if (this.showsRails && !this.isLoading && !this.shelves.length) this.fetchRails()
   }
 }
 </script>

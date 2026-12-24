@@ -1,27 +1,19 @@
 <template>
-  <div class="w-full h-full px-3 py-4 overflow-y-auto relative bg-bg">
-    <p class="mb-4 text-lg font-semibold">History for {{ displayTitle }}</p>
-
-    <div v-if="!mediaEvents.length" class="text-center py-8">
-      <p class="text-fg">No History</p>
-    </div>
-
-    <div v-for="(events, name) in groupedMediaEvents" :key="name" class="py-2">
-      <p class="my-2 text-fg-muted font-semibold">{{ name }}</p>
-      <div v-for="(evt, index) in events" :key="index" class="py-3 flex items-center">
-        <p class="text-sm text-fg-muted w-12">{{ $formatDate(evt.timestamp, 'HH:mm') }}</p>
-        <span class="material-symbols fill px-2" :class="`text-${getEventColor(evt.name)}`">{{ getEventIcon(evt.name) }}</span>
-        <p class="text-sm text-fg px-1">{{ evt.name }}</p>
-
-        <span v-if="evt.serverSyncAttempted && evt.serverSyncSuccess" class="material-symbols px-1 text-base text-success">cloud_done</span>
-        <span v-if="evt.serverSyncAttempted && !evt.serverSyncSuccess" class="material-symbols px-1 text-base text-error">error_outline</span>
-
-        <p v-if="evt.num" class="text-sm text-fg-muted italic px-1">+{{ evt.num }}</p>
-
-        <div class="flex-grow" />
-        <p class="text-base text-fg" @click="clickPlaybackTime(evt.currentTime)">{{ $secondsToTimestampFull(evt.currentTime) }}</p>
+  <div class="w-full h-full overflow-y-auto px-3 pt-2 pb-6">
+    <h2 class="ns-title text-2xl px-3 mb-2">{{ displayTitle }}</h2>
+    <p v-if="!mediaEvents.length" class="px-3 py-6 text-on-surface-variant">{{ $strings.MessageNoHistory }}</p>
+    <section v-for="(events, name) in groupedMediaEvents" :key="name" class="mt-4">
+      <h3 class="ns-section-title px-3 mb-2">{{ name }}</h3>
+      <div class="ns-group">
+        <button v-for="(evt, index) in events" :key="index" type="button" class="ns-row ns-press !gap-3" :aria-label="`${evt.name}, ${$secondsToTimestampFull(evt.currentTime)}`" @click="clickPlaybackTime(evt.currentTime)">
+          <span class="text-on-surface-variant tabular-nums">{{ $formatDate(evt.timestamp, 'HH:mm') }}</span>
+          <ui-icon :name="getEventIcon(evt.name)" fill />
+          <span class="flex-1 min-w-0">{{ evt.name }}<template v-if="evt.num"> +{{ evt.num }}</template></span>
+          <ui-icon v-if="evt.serverSyncAttempted" :name="evt.serverSyncSuccess ? 'cloud_done' : 'error'" :class="evt.serverSyncSuccess ? 'text-on-surface-variant' : 'text-error'" />
+          <span class="font-bold tabular-nums">{{ $secondsToTimestampFull(evt.currentTime) }}</span>
+        </button>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 

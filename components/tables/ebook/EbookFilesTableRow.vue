@@ -1,13 +1,9 @@
 <template>
-  <tr>
-    <td class="px-4">{{ file.metadata.filename }} <span v-if="isPrimary" class="material-symbols text-success align-text-bottom text-base">check_circle</span></td>
-    <td class="text-xs w-16">
-      <ui-icon-btn icon="auto_stories" outlined borderless icon-font-size="1.125rem" :size="8" @click="readEbook" />
-    </td>
-    <td v-if="contextMenuItems.length" class="text-center">
-      <ui-icon-btn icon="more_vert" borderless @click="clickMore" />
-    </td>
-  </tr>
+  <div class="ns-row !pr-2">
+    <span class="flex-1 min-w-0 break-words">{{ file.metadata.filename }} <ui-icon v-if="isPrimary" name="check_circle" class="text-primary" /></span>
+    <ui-icon-btn icon="auto_stories" borderless :aria-label="`${$strings.ButtonRead}: ${file.metadata.filename}`" @click="readEbook" />
+    <ui-icon-btn v-if="contextMenuItems.length" icon="more_vert" borderless :aria-label="$strings.ButtonMoreOptions" @click="clickMore" />
+  </div>
 </template>
 
 <script>

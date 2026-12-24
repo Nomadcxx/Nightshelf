@@ -1,5 +1,39 @@
 const defaultTheme = require('tailwindcss/defaultTheme')
 
+const role = (name) => `rgb(var(--md-${name}) / <alpha-value>)`
+
+// Material 3 colour roles, defined per theme in utils/themes.js and redefined on
+// cover-coloured surfaces by utils/coverScheme.js.
+const ROLES = [
+  'surface',
+  'surface-container-lowest',
+  'surface-container-low',
+  'surface-container',
+  'surface-container-high',
+  'surface-container-highest',
+  'on-surface',
+  'on-surface-variant',
+  'outline',
+  'outline-variant',
+  'primary',
+  'on-primary',
+  'primary-container',
+  'on-primary-container',
+  'secondary-container',
+  'on-secondary-container',
+  'tertiary',
+  'on-tertiary',
+  'tertiary-container',
+  'on-tertiary-container',
+  'error',
+  'on-error',
+  'error-container',
+  'on-error-container',
+  'inverse-surface',
+  'inverse-on-surface',
+  'warning'
+]
+
 module.exports = {
   content: ['components/**/*.vue', 'layouts/**/*.vue', 'pages/**/*.vue', 'mixins/**/*.js', 'plugins/**/*.js'],
   theme: {
@@ -8,41 +42,35 @@ module.exports = {
         short: { raw: '(max-height: 500px)' }
       },
       colors: {
-        bg: 'rgb(var(--color-bg) / <alpha-value>)',
-        'bg-hover': 'rgb(var(--color-bg-hover) / <alpha-value>)',
-        fg: 'rgb(var(--color-fg) / <alpha-value>)',
-        'fg-muted': 'rgb(var(--color-fg-muted) / <alpha-value>)',
-        secondary: 'rgb(var(--color-secondary) / <alpha-value>)',
-        primary: 'rgb(var(--color-primary) / <alpha-value>)',
-        border: 'rgb(var(--color-border) / <alpha-value>)',
-        'bg-toggle': 'rgb(var(--color-bg-toggle) / <alpha-value>)',
-        'bg-toggle-selected': 'rgb(var(--color-bg-toggle-selected) / <alpha-value>)',
-        'track-cursor': 'rgb(var(--color-track-cursor) / <alpha-value>)',
-        track: 'rgb(var(--color-track) / <alpha-value>)',
-        'track-buffered': 'rgb(var(--color-track-buffered) / <alpha-value>)',
-        accent: 'rgb(var(--color-accent) / <alpha-value>)',
-        chrome: 'rgb(var(--color-chrome) / <alpha-value>)',
-        error: 'rgb(var(--color-danger) / <alpha-value>)',
-        info: 'rgb(var(--color-info) / <alpha-value>)',
-        success: 'rgb(var(--color-success) / <alpha-value>)',
-        successDark: 'rgb(var(--color-success) / <alpha-value>)',
-        warning: 'rgb(var(--color-warning) / <alpha-value>)'
+        ...Object.fromEntries(ROLES.map((name) => [name, role(name)])),
+        // Upstream Audiobookshelf's names, kept so its components still merge cleanly.
+        bg: role('surface'),
+        'bg-hover': role('surface-container-high'),
+        fg: role('on-surface'),
+        'fg-muted': role('on-surface-variant'),
+        secondary: role('surface-container'),
+        border: role('outline-variant'),
+        accent: role('primary'),
+        info: role('tertiary'),
+        success: role('primary')
+      },
+      borderRadius: {
+        DEFAULT: '8px',
+        md: '12px',
+        lg: '20px',
+        xl: '28px',
+        '3xl': '28px'
       },
       cursor: {
         none: 'none'
       },
       fontFamily: {
-        sans: ['Inter', 'Source Sans Pro', ...defaultTheme.fontFamily.sans],
-        mono: ['JetBrains Mono', 'Ubuntu Mono', ...defaultTheme.fontFamily.mono]
+        sans: ['Figtree', ...defaultTheme.fontFamily.sans]
       },
       fontSize: {
-        '1.5xl': '1.375rem',
-        xxs: '0.625rem'
+        '1.5xl': '1.375rem'
       },
       spacing: {
-        18: '4.5rem'
-      },
-      height: {
         18: '4.5rem'
       },
       maxWidth: {
@@ -56,7 +84,9 @@ module.exports = {
         16: '4rem'
       },
       minHeight: {
-        12: '3rem'
+        12: '3rem',
+        14: '3.5rem',
+        16: '4rem'
       }
     }
   },

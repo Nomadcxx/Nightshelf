@@ -1,6 +1,6 @@
 <template>
   <div>
-    <modals-dialog v-model="show" :items="moreMenuItems" @action="moreMenuAction" />
+    <modals-dialog v-model="show" :title="title" :items="moreMenuItems" @action="moreMenuAction" />
     <modals-item-details-modal v-model="showDetailsModal" :library-item="libraryItem" />
     <modals-dialog v-model="showSendEbookDevicesModal" :title="$strings.LabelSelectADevice" :items="ereaderDeviceItems" @action="sendEbookToDeviceAction" />
   </div>
@@ -282,7 +282,7 @@ export default {
         if (this.episode) this.toggleEpisodeFinished()
         else this.toggleFinished()
       } else if (action === 'history') {
-        this.$router.push(`/media/${this.mediaId}/history?title=${this.title}`)
+        this.$router.push(`/media/${this.mediaId}/history?title=${encodeURIComponent(this.title)}`)
       } else if (action === 'discardProgress') {
         this.clearProgressClick()
       } else if (action === 'deleteLocal') {

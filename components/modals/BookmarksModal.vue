@@ -1,42 +1,20 @@
 <template>
-  <modals-modal v-model="show" :width="400" height="100%">
-    <template #outer>
-      <div class="absolute top-11 left-4 z-40">
-        <p class="text-fg text-2xl truncate">{{ $strings.LabelYourBookmarks }}</p>
+  <modals-modal v-model="show" sheet :title="$strings.LabelYourBookmarks">
+    <form v-if="showBookmarkTitleInput" class="px-6 pt-2" @submit.prevent="submitBookmark">
+      <p class="mb-3 tabular-nums font-semibold">{{ $secondsToTimestamp((selectedBookmark ? selectedBookmark.time : currentTime) / _playbackRate) }}</p>
+      <ui-text-input-with-label v-model="newBookmarkTitle" :placeholder="bookmarkPlaceholder()" :label="$strings.LabelBookmarkNote" />
+      <div class="flex justify-end gap-2 mt-6">
+        <ui-btn color="text" @click="showBookmarkTitleInput = false">{{ $strings.ButtonCancel }}</ui-btn>
+        <ui-btn color="filled" type="submit">{{ selectedBookmark ? $strings.ButtonSave : $strings.ButtonCreateBookmark }}</ui-btn>
+      </div>
+    </form>
+    <template v-else>
+      <modals-bookmarks-bookmark-item v-for="bookmark in bookmarks" :key="bookmark.time" :highlight="Math.floor(currentTime) === bookmark.time" :bookmark="bookmark" :playback-rate="_playbackRate" @click="clickBookmark" @edit="editBookmark" @delete="deleteBookmark" />
+      <p v-if="!bookmarks.length" class="px-6 py-6 text-on-surface-variant">{{ $strings.MessageNoBookmarks }}</p>
+      <div v-if="canCreateBookmark" class="px-6 pt-3">
+        <ui-btn color="filled" class="w-full" @click="createBookmark"><ui-icon name="bookmark_add" :size="24" />{{ $strings.ButtonCreateBookmark }}<span class="tabular-nums">{{ $secondsToTimestamp(currentTime / _playbackRate) }}</span></ui-btn>
       </div>
     </template>
-    <div class="w-full h-full overflow-hidden absolute top-0 left-0 flex items-center justify-center" @click="show = false">
-      <div class="w-full rounded-lg bg-primary border border-border overflow-y-auto overflow-x-hidden relative mt-16" style="max-height: 80vh" @click.stop.prevent>
-        <div class="w-full h-full p-4" v-if="showBookmarkTitleInput">
-          <div class="flex mb-4 items-center">
-            <div class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-fg hover:bg-opacity-10 cursor-pointer" @click.stop="showBookmarkTitleInput = false">
-              <ui-ph-icon name="arrow_back" :size="28" />
-            </div>
-            <p class="text-xl pl-2">{{ selectedBookmark ? 'Edit Bookmark' : 'New Bookmark' }}</p>
-            <div class="flex-grow" />
-            <p class="text-xl font-mono">{{ this.$secondsToTimestamp(currentTime / _playbackRate) }}</p>
-          </div>
-
-          <ui-text-input-with-label v-model="newBookmarkTitle" :placeholder="bookmarkPlaceholder()" :autofocus="false" ref="noteInput" label="Note" />
-          <div class="flex justify-end mt-6">
-            <ui-btn color="success" class="w-full" @click.stop="submitBookmark">{{ selectedBookmark ? 'Update' : 'Create' }}</ui-btn>
-          </div>
-        </div>
-        <div class="w-full h-full" v-else>
-          <template v-for="bookmark in bookmarks">
-            <modals-bookmarks-bookmark-item :key="bookmark.id" :highlight="currentTime === bookmark.time" :bookmark="bookmark" :playback-rate="_playbackRate" @click="clickBookmark" @edit="editBookmark" @delete="deleteBookmark" />
-          </template>
-          <div v-if="!bookmarks.length" class="flex h-32 items-center justify-center">
-            <p class="text-xl">{{ $strings.MessageNoBookmarks }}</p>
-          </div>
-        </div>
-        <div v-if="canCreateBookmark && !showBookmarkTitleInput" class="flex px-4 py-2 items-center text-center justify-between border-b border-fg/10 bg-success cursor-pointer text-fg text-opacity-80 sticky bottom-0 left-0 w-full" @click.stop="createBookmark">
-          <ui-ph-icon name="add" :size="22" />
-          <p class="text-base pl-2">{{ $strings.ButtonCreateBookmark }}</p>
-          <p class="text-sm font-mono">{{ this.$secondsToTimestamp(currentTime / _playbackRate) }}</p>
-        </div>
-      </div>
-    </div>
   </modals-modal>
 </template>
 
@@ -85,7 +63,7 @@ export default {
       }
     },
     canCreateBookmark() {
-      return !this.bookmarks.find((bm) => bm.time === this.currentTime)
+      return !this.bookmarks.find((bm) => bm.time === Math.floor(this.currentTime))
     },
     _playbackRate() {
       if (!this.playbackRate || isNaN(this.playbackRate)) return 1
@@ -176,7 +154,6 @@ export default {
         this.submitCreateBookmark()
       }
     }
-  },
-  mounted() {}
+  }
 }
 </script>

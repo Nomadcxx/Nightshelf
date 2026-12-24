@@ -1,17 +1,17 @@
 <div align="center">
-  <img src="docs/header.png" alt="NightShelf" width="920" />
+  <img src="docs/header.png" alt="Nightshelf" width="920" />
 
   <p>
-    <img src="https://img.shields.io/badge/status-beta-A48CF2?style=for-the-badge" alt="beta" />
-    <img src="https://img.shields.io/badge/Android-7.0%2B-7CFFB2?style=for-the-badge&logo=android&logoColor=black" alt="Android 7.0+" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-7CFFB2?style=for-the-badge" alt="GPL-3.0" /></a>
-    <img src="https://img.shields.io/badge/100%25-FOSS-7CFFB2?style=for-the-badge" alt="100% free and open source" />
+    <img src="https://img.shields.io/badge/status-beta-B9A3FF?style=for-the-badge" alt="beta" />
+    <img src="https://img.shields.io/badge/Android-7.0%2B-B9A3FF?style=for-the-badge&logo=android&logoColor=black" alt="Android 7.0+" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-B9A3FF?style=for-the-badge" alt="GPL-3.0" /></a>
+    <img src="https://img.shields.io/badge/100%25-FOSS-B9A3FF?style=for-the-badge" alt="100% free and open source" />
     <a href="#install"><img src="https://img.shields.io/badge/F--Droid-pending-1976D2?style=for-the-badge&logo=fdroid&logoColor=white" alt="F-Droid submission pending" /></a>
   </p>
 
   <p>A fork of the <a href="https://github.com/advplyr/audiobookshelf-app">Audiobookshelf Android app</a>, rebuilt for phones used at night.</p>
 
-  <p>Same server, same sync, same downloads. Denser shelves, five themes, and a long press that does something.</p>
+  <p>Same server, same sync, same downloads. Bigger controls, colours taken from the cover, and a long press that does something.</p>
 
   <p>
     <a href="https://github.com/Nomadcxx/Nightshelf/releases">Releases</a>
@@ -30,22 +30,26 @@
 
 ## Themes
 
-<a href="docs/themes.png"><img src="docs/themes.png" alt="The same shelf in Night, Black OLED, Terminal, Graphite and Ember" /></a>
-
-Same shelf, same scroll position. Black OLED is genuinely `#000000`, so the pixels are off rather than dark. Screenshots use a public-domain LibriVox library.
+Night and Black. Black is genuinely `#000000`, so the pixels are off rather than dark. Screenshots use a public-domain LibriVox library.
 
 ## Features
 
-- **Resume hero**: whatever you are part-way through sits at the top of Home, with time remaining and one control
-- **Shelf glass**: every rail sits on a blurred wash of its own leading cover, so the colour shifts as you scroll
-- **Four covers per row**: rails came down from 205px to 104px, and the grid solves for columns against screen width
+- **Resume from Home**: the book you are part-way through fills the first screen in its cover's colours, with play, jump and sleep timer controls
+- **The wave**: progress is a wave across the full width, between the cover and the controls
+- **Categories**: browse by subject. Nightshelf reads the genres and tags on your server and sorts them into one fixed list, so "SciFi" and "Science Fiction & Fantasy" land together
 - **Long press**: hold a cover for 420ms and it lifts, with that item's actions underneath
-- **Five themes**, switchable from Settings
-- **Library switching**: pick a library from the drawer, or on first connect. Upstream renders the picker but never opens it
+- **Two dark themes**, Night and Black for OLED screens
+- **Library switching**: pick a library from More, or on first connect. Upstream renders the picker but never opens it
 - **Motion control**: System, Full or Reduced, with Android's own reduced-motion request always winning
 - **Semantic haptics**: six named intents, so meaning maps to intensity in one place rather than at each call site
 - **Keyboard and TalkBack**: shelf cards take focus and answer to Enter or Space; the long-press panel traps focus and restores it on close
 - **Android Auto**: four defects fixed, including one that truncated every library at 100 items
+
+## Categories and your library's metadata
+
+Categories are only as good as the genres on your server. A book whose genre is missing, or just says "Audiobook", is listed under Unsorted.
+
+To fix a whole library at once, try [LibraForge](https://github.com/coconautilus17/LibraForge), a separate project that looks books up on Audible and other sources and shows each change before it writes anything. Back up your Audiobookshelf server first. Audiobookshelf's own Match all is quicker, but takes the first result it finds, so check what it changed.
 
 ## Install
 

@@ -54,7 +54,7 @@ export default {
 
       const addText = (text, fontSize, fontWeight, color, letterSpacing, x, y, maxWidth = 0) => {
         ctx.fillStyle = color
-        ctx.font = `${fontWeight} ${fontSize} Source Sans Pro`
+        ctx.font = `${fontWeight} ${fontSize} Figtree`
         ctx.letterSpacing = letterSpacing
 
         // If maxWidth is specified then continue to remove chars until under maxWidth and add ellipsis
@@ -138,7 +138,7 @@ export default {
       // Top Nightshelf branding
       let tanColor = '#ffdb70'
       addText('Nightshelf', '28px', 'normal', tanColor, '0px', 15, 36)
-      addText(`${this.year} YEAR IN REVIEW`, '18px', 'bold', 'white', '1px', 65, 51)
+      addText(`${this.year} YEAR IN REVIEW`, '18px', 'bold', 'white', '1px', 15, 62)
 
       // Top left box
       createRoundedRect(40, 100, 230, 100)

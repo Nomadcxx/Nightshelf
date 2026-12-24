@@ -1,13 +1,5 @@
 <template>
-  <div class="flex h-full px-1 overflow-hidden">
-    <div class="overflow-hidden bg-primary rounded" style="height: 50px; width: 40px">
-      <covers-author-image :author="author" />
-    </div>
-    <div class="flex-grow px-2 authorSearchCardContent h-full">
-      <p class="truncate text-sm text-fg">{{ name }}</p>
-      <p class="font-mono text-xxs uppercase tracking-wide text-fg-muted">author</p>
-    </div>
-  </div>
+  <nuxt-link :to="`/bookshelf/library?filter=authors.${$encode(author.id)}`" class="flex items-center gap-4 min-h-[72px] py-2 rounded-2xl"><span class="w-14 h-14 flex-none rounded-full overflow-hidden bg-surface-container-high"><covers-author-image :author="author" rounded="full" class="pointer-events-none" /></span><p class="font-bold min-w-0 truncate">{{ name }}</p></nuxt-link>
 </template>
 
 <script>
@@ -31,11 +23,3 @@ export default {
 }
 </script>
 
-<style>
-.authorSearchCardContent {
-  width: calc(100% - 50px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-</style>

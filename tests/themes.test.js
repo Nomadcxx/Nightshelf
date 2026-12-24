@@ -5,7 +5,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { loadRegistry } = require('../scripts/generate-theme-css.js')
 
-const { THEMES, THEME_IDS, DEFAULT_THEME, migrateTheme, themeStatusBar } = loadRegistry()
+const { THEMES, THEME_IDS, DEFAULT_THEME, migrateTheme } = loadRegistry()
 
 /* ---------------------------------------------------------------------- */
 /* Contrast                                                               */
@@ -53,26 +53,26 @@ function deltaE(a, b) {
   return Math.hypot(l1 - l2, a1 - a2, b1 - b2) * 100
 }
 
-test('body text meets WCAG AA on every theme', () => {
+const SURFACES = ['surface', 'surface-container-low', 'surface-container', 'surface-container-high', 'surface-container-highest']
+
+test('text meets WCAG AA on every surface of every theme', () => {
   for (const id of THEME_IDS) {
-    const c = THEMES[id].colors
-    assert.ok(contrast(c.fg, c.bg) >= 4.5, `${id}: fg on bg is ${contrast(c.fg, c.bg).toFixed(2)}:1`)
-    assert.ok(contrast(c['fg-muted'], c.bg) >= 4.5, `${id}: muted on bg is ${contrast(c['fg-muted'], c.bg).toFixed(2)}:1`)
-    // Muted text sits on cards as often as on the canvas, and the card is the
-    // lighter of the two — so this is the binding constraint, not bg.
-    assert.ok(
-      contrast(c['fg-muted'], c.secondary) >= 4.5,
-      `${id}: muted on secondary is ${contrast(c['fg-muted'], c.secondary).toFixed(2)}:1`
-    )
+    const { roles } = THEMES[id]
+    const pairs = SURFACES.flatMap((surface) => [['on-surface', surface], ['on-surface-variant', surface], ['primary', surface]])
+    for (const name of ['primary', 'secondary-container', 'error-container', 'tertiary']) pairs.push([`on-${name}`, name])
+    for (const [ink, paper] of pairs) {
+      const ratio = contrast(roles[ink], roles[paper])
+      assert.ok(ratio >= 4.5, `${id}: ${ink} on ${paper} is ${ratio.toFixed(2)}:1`)
+    }
   }
 })
 
-test('interactive boundaries and status colours meet the 3:1 minimum', () => {
+test('outlines and status colours meet the 3:1 minimum', () => {
   for (const id of THEME_IDS) {
-    const c = THEMES[id].colors
-    for (const token of ['border-strong', 'accent', 'chrome', 'danger', 'success', 'warning', 'info']) {
-      const ratio = contrast(c[token], c.bg)
-      assert.ok(ratio >= 3, `${id}: ${token} on bg is ${ratio.toFixed(2)}:1`)
+    const { roles } = THEMES[id]
+    for (const role of ['outline', 'primary', 'tertiary', 'error', 'success', 'warning']) {
+      const ratio = contrast(roles[role], roles.surface)
+      assert.ok(ratio >= 3, `${id}: ${role} on surface is ${ratio.toFixed(2)}:1`)
     }
   }
 })
@@ -89,7 +89,7 @@ test('no two themes share a canvas', () => {
     for (let j = i + 1; j < THEME_IDS.length; j++) {
       const a = THEMES[THEME_IDS[i]]
       const b = THEMES[THEME_IDS[j]]
-      const d = deltaE(a.colors.bg, b.colors.bg)
+      const d = deltaE(a.roles.surface, b.roles.surface)
       assert.ok(d >= 5, `${a.id} and ${b.id} canvases are only dE ${d.toFixed(1)} apart`)
     }
   }
@@ -98,29 +98,28 @@ test('no two themes share a canvas', () => {
 test('the OLED theme is actually black', () => {
   // Anything above zero lights the pixel, which is the entire point of the
   // theme. It previously shipped at #171928 and saved nothing.
-  assert.deepEqual(THEMES.black.colors.bg, [0, 0, 0])
+  assert.deepEqual(THEMES.black.roles.surface, [0, 0, 0])
   assert.equal(THEMES.black.statusBar, '#000000')
 })
 
 test('OLED ink stays off pure white', () => {
   // Pure white on pure black smears on OLED panels during scroll.
-  assert.ok(THEMES.black.colors.fg.every((channel) => channel < 255))
+  assert.ok(THEMES.black.roles['on-surface'].every((channel) => channel < 255))
 })
 
 test('every theme defines every token', () => {
-  const expected = Object.keys(THEMES[DEFAULT_THEME].colors)
+  const expected = Object.keys(THEMES[DEFAULT_THEME].roles)
   for (const id of THEME_IDS) {
-    assert.deepEqual(Object.keys(THEMES[id].colors).sort(), [...expected].sort(), `${id} token set`)
-    assert.deepEqual(Object.keys(THEMES[id].glass).sort(), Object.keys(THEMES[DEFAULT_THEME].glass).sort(), `${id} glass set`)
+    assert.deepEqual(Object.keys(THEMES[id].roles).sort(), [...expected].sort(), `${id} token set`)
     assert.match(THEMES[id].statusBar, /^#[0-9a-f]{6}$/, `${id} status bar colour`)
   }
 })
 
 test('the status bar colour matches the theme canvas', () => {
   for (const id of THEME_IDS) {
-    const [r, g, b] = THEMES[id].colors.bg
+    const [r, g, b] = THEMES[id].roles.surface
     const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`
-    assert.equal(themeStatusBar(id), hex, `${id} status bar drifted from its canvas`)
+    assert.equal(THEMES[id].statusBar, hex, `${id} status bar drifted from its canvas`)
   }
 })
 
@@ -129,9 +128,9 @@ test('the status bar colour matches the theme canvas', () => {
 /* ---------------------------------------------------------------------- */
 
 test('unknown and legacy theme ids fall back to the default', () => {
-  // 'dark' and 'light' are upstream Audiobookshelf values still in stored
+  // Terminal, Graphite and Ember were removed in the redesign. 'dark' and 'light' are upstream Audiobookshelf values still in stored
   // settings on upgraded installs.
-  for (const value of ['dark', 'light', '', null, undefined, 'nonsense', 0]) {
+  for (const value of ['terminal', 'graphite', 'ember', 'dark', 'light', '', null, undefined, 'nonsense', 0]) {
     assert.equal(migrateTheme(value), DEFAULT_THEME)
   }
   for (const id of THEME_IDS) {

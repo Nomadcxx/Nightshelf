@@ -1,13 +1,5 @@
 <template>
-  <div class="flex h-full px-1 overflow-hidden">
-    <div class="w-10 h-10 flex items-center justify-center">
-      <span class="material-symbols fill text-2xl text-fg">sell</span>
-    </div>
-    <div class="flex-grow px-2 tagSearchCardContent h-full">
-      <p class="truncate text-sm text-fg">{{ tag }}</p>
-      <p class="font-mono text-xxs uppercase tracking-wide text-fg-muted">tag</p>
-    </div>
-  </div>
+  <div class="flex items-center gap-4 min-h-[72px] py-2 rounded-2xl"><span class="w-14 h-14 flex-none rounded-full grid place-items-center bg-secondary-container text-on-secondary-container"><ui-icon name="sell" :size="26" /></span><p class="font-bold min-w-0 truncate">{{ tag }}</p></div>
 </template>
 
 <script>
@@ -24,12 +16,3 @@ export default {
 }
 </script>
 
-<style>
-.tagSearchCardContent {
-  width: calc(100% - 40px);
-  height: 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-</style>

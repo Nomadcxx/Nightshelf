@@ -1,13 +1,9 @@
-<template>
-  <div v-if="downloadItemPartsRemaining.length" @click="clickedIt">
-    <widgets-circle-progress :value="progress" :count="downloadItemPartsRemaining.length" />
-  </div>
-</template>
-
 <script>
 import { AbsDownloader } from '@/plugins/capacitor'
 
+/** Draws nothing: keeps the store in step with the native downloader. The bottom bar shows the progress. */
 export default {
+  render: () => null,
   data() {
     return {
       downloadItemListener: null,
@@ -15,37 +11,7 @@ export default {
       itemPartUpdateListener: null
     }
   },
-  computed: {
-    downloadItems() {
-      return this.$store.state.globals.itemDownloads
-    },
-    downloadItemParts() {
-      let parts = []
-      this.downloadItems.forEach((di) => parts.push(...di.downloadItemParts))
-      return parts
-    },
-    downloadItemPartsRemaining() {
-      return this.downloadItemParts.filter((dip) => !dip.completed)
-    },
-    progress() {
-      let totalBytes = 0
-      let totalBytesDownloaded = 0
-      this.downloadItemParts.forEach((dip) => {
-        totalBytes += dip.fileSize
-        totalBytesDownloaded += dip.bytesDownloaded
-      })
-
-      if (!totalBytes) return 0
-      return Math.min(1, totalBytesDownloaded / totalBytes)
-    },
-    isIos() {
-      return this.$platform === 'ios'
-    }
-  },
   methods: {
-    clickedIt() {
-      this.$router.push('/downloading')
-    },
     onItemDownloadComplete(data) {
       console.log('DownloadProgressIndicator onItemDownloadComplete', JSON.stringify(data))
       if (!data || !data.libraryItemId) {

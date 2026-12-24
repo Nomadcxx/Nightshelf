@@ -1,19 +1,9 @@
 <template>
-  <modals-modal v-model="show" :width="400" height="100%">
-    <template #outer>
-      <div class="absolute top-11 left-4 z-40">
-        <p class="text-fg text-2xl truncate">{{ $strings.HeaderDetails }}</p>
-      </div>
-    </template>
-
-    <div class="w-full h-full overflow-hidden absolute top-0 left-0 flex items-center justify-center" @click="show = false">
-      <div class="w-full overflow-x-hidden overflow-y-auto bg-primary rounded-lg border border-border p-2" style="max-height: 75%" @click.stop>
-        <p class="mb-2">{{ mediaMetadata.title }}</p>
-
-        <div v-if="size" class="text-sm mb-2">{{ $strings.LabelSize }}: {{ $bytesPretty(size) }}</div>
-
-        <p class="mb-1 text-xs text-fg">ID: {{ _libraryItem.id }}</p>
-      </div>
+  <modals-modal v-model="show" sheet :title="$strings.HeaderDetails">
+    <div class="px-6 pt-2 grid gap-3">
+      <p class="text-lg font-bold">{{ mediaMetadata.title }}</p>
+      <p v-if="size">{{ $strings.LabelSize }}: {{ $bytesPretty(size) }}</p>
+      <p class="text-sm text-on-surface-variant break-all">ID: {{ _libraryItem.id }}</p>
     </div>
   </modals-modal>
 </template>
@@ -26,9 +16,6 @@ export default {
       type: Object,
       default: () => {}
     }
-  },
-  data() {
-    return {}
   },
   computed: {
     show: {
@@ -52,7 +39,5 @@ export default {
       return this.media.size
     }
   },
-  methods: {},
-  mounted() {}
 }
 </script>
