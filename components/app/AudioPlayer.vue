@@ -201,7 +201,7 @@ export default {
       return this.localCoverSrc || this.$store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem)
     },
     fullCoverSrc() {
-      return this.localCoverSrc || this.$store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, true)
+      return this.localCoverSrc || this.$store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, 1000)
     },
     coverColorUrl() {
       return this.playbackSession ? this.coverSrc : null

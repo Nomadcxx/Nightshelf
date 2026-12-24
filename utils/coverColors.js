@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { imageHttpDataToBlob } from '@/utils/imageHttpBlob'
-import { originalCoverUrl } from '@/utils/coverFallback'
+import { smallOriginal } from '@/utils/coverFallback'
 import { coverKeyColors } from '@/utils/coverScheme'
 
 const SAMPLE = 40
@@ -33,8 +33,8 @@ async function loadForCanvas(vm, url) {
 }
 
 async function read(vm, url) {
-  const image = await loadForCanvas(vm, url).catch((error) => {
-    const original = originalCoverUrl(url)
+  const image = await loadForCanvas(vm, url).catch(async (error) => {
+    const original = await smallOriginal(url)
     if (!original) throw error
     return loadForCanvas(vm, original)
   })

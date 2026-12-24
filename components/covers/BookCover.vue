@@ -37,7 +37,7 @@ export default {
     },
     bookCoverAspectRatio: Number,
     downloadCover: String,
-    raw: Boolean,
+    large: Boolean,
     noBg: Boolean,
     /** Set when this cover is one tile of a composite series/collection cover. */
     flat: Boolean
@@ -76,7 +76,7 @@ export default {
       if (this.downloadCover) return this.downloadCover
       if (!this.libraryItem) return null
       const store = this.$store || this.$nuxt.$store
-      return store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, this.raw)
+      return store.getters['globals/getLibraryItemCoverSrc'](this.libraryItem, this.large ? 1000 : null)
     },
     hasCover() {
       return (!!this.media.coverPath && !this.isLocal) || !!this.localCover || !!this.downloadCover

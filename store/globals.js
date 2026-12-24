@@ -71,7 +71,7 @@ export const getters = {
     },
   getLibraryItemCoverSrc:
     (state, getters, rootState, rootGetters) =>
-    (libraryItem, raw = false) => {
+    (libraryItem, width = null) => {
       const media = libraryItem?.media
       const metadata = media?.metadata || {}
       const book = {
@@ -98,7 +98,7 @@ export const getters = {
       const url = new URL(`${serverAddress}/api/items/${libraryItem.id}/cover`)
       const urlQuery = new URLSearchParams()
       urlQuery.append('ts', lastUpdate)
-      if (raw) urlQuery.append('raw', '1')
+      if (width) urlQuery.append('width', width)
       if (rootGetters.getDoesServerImagesRequireToken) {
         urlQuery.append('token', rootGetters['user/getToken'])
       }

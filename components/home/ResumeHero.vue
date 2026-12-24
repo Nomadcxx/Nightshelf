@@ -35,6 +35,8 @@ import playableEntity from '@/mixins/playableEntity'
 import { chapterAt, prettyDuration } from '@/utils/duration'
 
 /** The book you are part-way through, filling the first screen of Home, with the player's own controls. */
+let lastChapters = {}
+
 export default {
   mixins: [coverColors, playableEntity],
   props: {
@@ -125,8 +127,14 @@ export default {
     async fetchChapters(id) {
       this.fetchedChapters = []
       if (!id || this.episode || this.item.isLocal || this.isOpen || !this.$store.state.networkConnected) return
-      const item = await this.$nativeHttp.get(`/api/items/${id}?expanded=1`).catch(() => null)
-      if (item && this.item?.id === id) this.fetchedChapters = item.media?.chapters || []
+      // Kept between visits to Home: the full details can run to a megabyte.
+      const key = `${id} ${this.item.updatedAt}`
+      if (lastChapters.key !== key) {
+        const item = await this.$nativeHttp.get(`/api/items/${id}?expanded=1`).catch(() => null)
+        if (!item) return
+        lastChapters = { key, chapters: item.media?.chapters || [] }
+      }
+      if (this.item?.id === id) this.fetchedChapters = lastChapters.chapters
     }
   },
   beforeDestroy() {
