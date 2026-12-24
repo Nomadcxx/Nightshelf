@@ -76,3 +76,21 @@ test('titles wrap to fit and report when they cannot', () => {
   assert.equal(fitLines(measure, 'The Left Hand of Darkness', 9, 2), null)
   assert.equal(fitLines(measure, 'Unabridgeable', 9, 3), null)
 })
+
+test('a drawn cover keeps its author clear of the progress bar on the narrowest card', () => {
+  const texts = []
+  const canvas = {
+    getContext: () => ({ fillRect() {}, fill() {}, stroke() {}, measureText: (text) => ({ width: text.length * 10 }), fillText: (text, x, y) => texts.push({ text, y }) }),
+    toDataURL: () => 'data:drawn'
+  }
+  global.document = { createElement: () => canvas }
+  global.Path2D = class {}
+  loadModule('utils/placeholderCover.js').placeholderCover({ title: 'Small-Town Crafter', author: 'Tom Watts' })
+  delete global.document
+  delete global.Path2D
+  const author = texts.find(({ text }) => text === 'Tom Watts')
+  // The bar's top edge is 16px up a card that can be 104px wide; the cover is drawn 480 wide.
+  const barTop = 480 - (16 / 104) * 480
+  const descender = 30 * 0.22
+  assert.ok(author.y + descender <= barTop, `author at ${author.y}, bar from ${barTop}`)
+})

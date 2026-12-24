@@ -4,6 +4,9 @@ import { wavePath } from '@/utils/wave'
 
 const WIDTH = 480
 const MARGIN = 40
+/** Where the wave crosses, and how far up the author sits: between the wave and a card's progress bar. */
+const EDGE = WIDTH * 0.67
+const AUTHOR_RISE = 84
 /** Fields for books with no artwork: far enough apart that neighbours on a shelf differ. */
 const FIELDS = [
   [74, 88, 168],
@@ -55,7 +58,7 @@ function draw(title, author, ratio) {
   const scheme = coverScheme({ field, accent: field }, THEMES.night.roles)
   // Rows and tiles crop tall covers to a square, so everything sits in the middle one.
   const square = (canvas.height - WIDTH) / 2
-  const edge = square + WIDTH * 0.74
+  const edge = square + EDGE
 
   ctx.fillStyle = css(scheme.field.surface)
   ctx.fillRect(0, 0, WIDTH, canvas.height)
@@ -76,7 +79,7 @@ function draw(title, author, ratio) {
     let lines = null
     for (; size >= 36; size -= 4) {
       ctx.font = `800 ${size}px Figtree, sans-serif`
-      lines = fitLines(measure, title, width, Math.floor((WIDTH * 0.74 - 70) / (size * 1.08)))
+      lines = fitLines(measure, title, width, Math.floor((EDGE - 70) / (size * 1.08)))
       if (lines) break
     }
     if (!lines) {
@@ -90,7 +93,7 @@ function draw(title, author, ratio) {
   if (author) {
     ctx.font = '600 30px Figtree, sans-serif'
     ctx.fillStyle = css(scheme.deck['on-surface-variant'])
-    ctx.fillText(truncate(measure, author, width), MARGIN, square + WIDTH - 38)
+    ctx.fillText(truncate(measure, author, width), MARGIN, square + WIDTH - AUTHOR_RISE)
   }
   return canvas.toDataURL('image/png')
 }
