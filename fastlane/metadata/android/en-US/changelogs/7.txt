@@ -1,0 +1,9 @@
+A new look, built on Material 3.
+
+- Home, player, library and book pages redrawn around cover colours
+- Two dark themes: Night and Black
+- Bottom navigation bar, and search one tap away
+- Browse by category, from the genres on your server
+- New logo, and drawn covers for books without one
+- Fixes sign-outs caused by overlapping token refreshes
+- Smoother, lighter library scrolling

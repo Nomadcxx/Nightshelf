@@ -13,8 +13,8 @@ Repo: https://github.com/Nomadcxx/Nightshelf.git
 Binaries: https://github.com/Nomadcxx/Nightshelf/releases/download/v%v/nightshelf-v%v.apk
 
 Builds:
-  - versionName: 0.1.5-beta
-    versionCode: 6
+  - versionName: 0.2.0-beta
+    versionCode: 7
     commit: 44db0a0ebfc4e266bd00856b60174b21da8c95d3
     subdir: android/app
     sudo:
@@ -36,5 +36,5 @@ AllowedAPKSigningKeys: dc0cb43a701f85bfd81654aeb0dec815ca860a044f13a5fc84f214853
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.1.5-beta
-CurrentVersionCode: 6
+CurrentVersion: 0.2.0-beta
+CurrentVersionCode: 7
