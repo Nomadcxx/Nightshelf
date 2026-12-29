@@ -15,7 +15,7 @@ Binaries: https://github.com/Nomadcxx/Nightshelf/releases/download/v%v/nightshel
 Builds:
   - versionName: 0.2.1-beta
     versionCode: 8
-    commit: 44db0a0ebfc4e266bd00856b60174b21da8c95d3
+    commit: d84c8615c14eae1898c09ec46f3d6905296d1871
     subdir: android/app
     sudo:
       - apt-get update
