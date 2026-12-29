@@ -1,0 +1,8 @@
+Tidier library, calmer colours.
+
+- The library opens on All books
+- Hold a title in In progress for its options, including removing it
+- Clear old titles: takes out what you have not played in 90 days, and keeps your place
+- One button per category, however the genre was spelled
+- Each screen uses one set of colours, mini player and navigation bar included
+- Holding a cover no longer presses the option that appears under your finger

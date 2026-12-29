@@ -36,7 +36,7 @@ Night and Black. Black is genuinely `#000000`, so the pixels are off rather than
 
 - **Resume from Home**: the book you are part-way through fills the first screen in its cover's colours, with play, jump and sleep timer controls
 - **The wave**: progress is a wave across the full width, between the cover and the controls
-- **Categories**: browse by subject. sorted on the phone into one fixed list, so "SciFi" and "Science Fiction & Fantasy" land together
+- **Categories**: browse by subject, sorted on the phone into one fixed list, so "SciFi" and "Science Fiction & Fantasy" land together
 - **Long press**: hold a cover for 420ms and it lifts, with that item's actions underneath
 - **Two dark themes**, Night and Black for OLED screens
 - **Library switching**: pick a library from More, or on first connect. Upstream renders the picker but never opens it
