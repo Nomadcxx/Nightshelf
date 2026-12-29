@@ -17,6 +17,7 @@
 <script>
 import bookshelfCardsHelpers from '@/mixins/bookshelfCardsHelpers'
 import { resolveViewState } from '@/utils/appStates'
+import { categoryOfFilter } from '@/utils/categoryFilter'
 import { removeShelfEntity, shelfColumns } from '@/utils/shelfEntities'
 import { shouldAnimateViewChange, viewTransitionDuration } from '@/utils/viewTransition'
 
@@ -209,7 +210,11 @@ export default {
       const sfQueryString = this.currentSFQueryString ? this.currentSFQueryString + '&' : ''
       const fullQueryString = `?${sfQueryString}limit=${this.booksPerFetch}&page=${page}&minified=1&include=rssfeed,numEpisodesIncomplete`
 
-      const payload = await this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/${entityPath}${fullQueryString}`).catch((error) => {
+      const categoryId = this.entityName === 'books' ? categoryOfFilter(this.filterBy) : null
+      const request = categoryId
+        ? this.$store.dispatch('categories/page', { categoryId, orderBy: this.orderBy, orderDesc: this.orderDesc, limit: this.booksPerFetch, page })
+        : this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/${entityPath}${fullQueryString}`)
+      const payload = await request.catch((error) => {
         console.error('failed to fetch books', error)
         return null
       })
@@ -528,6 +533,10 @@ export default {
         this.libraryItemUpdated(ab)
       })
     },
+    localLibraryItemRemoved(id) {
+      this.localLibraryItems = this.localLibraryItems.filter((item) => item.id !== id)
+      Object.values(this.entityComponentRefs).forEach((card) => card.localLibraryItem?.id === id && card.setLocalLibraryItem(null))
+    },
     screenOrientationChange() {
       setTimeout(() => {
         console.log('LazyBookshelf Screen orientation change')
@@ -542,6 +551,7 @@ export default {
 
       this.$eventBus.$on('library-changed', this.libraryChanged)
       this.$eventBus.$on('user-settings', this.settingsUpdated)
+      this.$eventBus.$on('local-library-item-removed', this.localLibraryItemRemoved)
 
       this.$socket.$on('item_updated', this.libraryItemUpdated)
       this.$socket.$on('item_added', this.libraryItemAdded)
@@ -564,6 +574,7 @@ export default {
 
       this.$eventBus.$off('library-changed', this.libraryChanged)
       this.$eventBus.$off('user-settings', this.settingsUpdated)
+      this.$eventBus.$off('local-library-item-removed', this.localLibraryItemRemoved)
 
       this.$socket.$off('item_updated', this.libraryItemUpdated)
       this.$socket.$off('item_added', this.libraryItemAdded)

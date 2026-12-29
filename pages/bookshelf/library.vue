@@ -3,7 +3,7 @@
     <bookshelf-item-list v-if="section !== 'all'" :section="section" />
     <div v-else-if="viewMode === 'rails'" class="w-full pb-4">
       <widgets-loading-spinner v-if="isLoading && !shelves.length" class="mx-auto mt-10" />
-      <bookshelf-shelf v-for="shelf in shelves" :key="shelf.id" :shelf-id="shelf.id" :label="getShelfLabel(shelf)" :entities="shelf.entities" :type="shelf.type" />
+      <bookshelf-shelf v-for="shelf in shownShelves" :key="shelf.id" :shelf-id="shelf.id" :label="getShelfLabel(shelf)" :entities="shelf.entities" :type="shelf.type" />
       <ui-state-message v-if="!isLoading && !shelves.length" :state="loadError ? 'error' : 'empty'" @retry="fetchRails" />
     </div>
     <bookshelf-lazy-bookshelf v-else page="books" :view-mode="viewMode" />
@@ -11,6 +11,7 @@
 </template>
 
 <script>
+import { categoryOfFilter } from '@/utils/categoryFilter'
 import { buildLibraryItemsQuery, getLibraryItemsTotal } from '@/utils/libraryItemsQuery'
 
 export default {
@@ -31,6 +32,9 @@ export default {
   computed: {
     section() {
       return this.$store.state.globals.librarySection
+    },
+    shownShelves() {
+      return this.$store.getters['globals/withoutRemoved'](this.shelves).filter((shelf) => shelf.entities.length)
     },
     showsRails() {
       return this.section === 'all' && this.viewMode === 'rails'
@@ -97,9 +101,13 @@ export default {
       }
       this.isLoading = true
 
+      const categoryId = categoryOfFilter(this.filterBy)
       const [categories, itemsPayload] = await Promise.all([
         this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/personalized?limit=24&include=rssfeed,numEpisodesIncomplete`).catch(() => null),
-        this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/items?${this.libraryItemsQuery}`).catch(() => null)
+        (categoryId
+          ? this.$store.dispatch('categories/page', { categoryId, orderBy: this.orderBy, orderDesc: this.orderDesc, limit: 24 })
+          : this.$nativeHttp.get(`/api/libraries/${this.currentLibraryId}/items?${this.libraryItemsQuery}`)
+        ).catch(() => null)
       ])
 
       if (requestId !== this.fetchRequestId) return

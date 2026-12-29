@@ -180,6 +180,7 @@ export default {
       }
 
       await this.$store.dispatch('user/loadUserSettings')
+      await this.$store.dispatch('globals/loadRemovedFromProgress')
     },
     async attemptConnection() {
       console.warn('[default] attemptConnection')

@@ -1,7 +1,18 @@
 <template>
-  <article class="ns-item" :style="isOpen ? fieldVars : null">
-    <nuxt-link :to="itemPath" class="ns-item__link">
-      <img :src="coverSrc" alt="" loading="lazy" decoding="async" />
+  <article class="ns-item" :class="{ 'is-pressed': isPressed }" :style="isOpen ? fieldVars : null">
+    <nuxt-link
+      :to="itemPath"
+      class="ns-item__link"
+      draggable="false"
+      @click.native.capture="clickLink"
+      @pointerdown.native="onPressPointerDown"
+      @pointermove.native="onPressPointerMove"
+      @pointerup.native="onPressPointerUp"
+      @pointercancel.native="onPressPointerCancel"
+      @lostpointercapture.native="onPressLostCapture"
+      @contextmenu.native="onPressContextMenu"
+    >
+      <img ref="card" :src="coverSrc" alt="" loading="lazy" decoding="async" draggable="false" />
       <div class="min-w-0">
         <h2 class="text-lg font-bold leading-snug line-clamp-2">{{ title }}</h2>
         <p v-if="author" class="mt-0.5 text-[0.9375rem] text-on-surface-variant truncate">{{ author }}</p>
@@ -18,11 +29,13 @@
 
 <script>
 import coverColors from '@/mixins/coverColors'
+import libraryPressInteraction from '@/mixins/libraryPressInteraction'
 import playableEntity from '@/mixins/playableEntity'
+import shelfEntityPeek from '@/mixins/shelfEntityPeek'
 import { prettyDuration } from '@/utils/duration'
 
 export default {
-  mixins: [coverColors, playableEntity],
+  mixins: [coverColors, playableEntity, libraryPressInteraction, shelfEntityPeek],
   props: {
     entity: { type: Object, required: true }
   },
@@ -33,6 +46,20 @@ export default {
     },
     timeLeft() {
       return prettyDuration(this.duration - this.currentTime)
+    }
+  },
+  methods: {
+    peekSource() {
+      return { entityType: this.episode ? 'episode' : null, libraryItem: this.item, episode: this.episode, mediaProgress: this.progress }
+    },
+    peekCoverSrc() {
+      return this.coverSrc
+    },
+    /** The click that follows a hold must not also open the book. */
+    clickLink(event) {
+      if (!this.onPressClick()) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
     }
   }
 }
@@ -47,6 +74,10 @@ export default {
   border-radius: 28px;
   background-color: rgb(var(--md-surface-container));
   color: rgb(var(--md-on-surface));
+  transition: transform var(--motion-instant) var(--ease-night-out);
+}
+.ns-item.is-pressed {
+  transform: scale(var(--press-scale));
 }
 .ns-item[style] {
   background-color: rgb(var(--md-surface));
@@ -57,6 +88,8 @@ export default {
   gap: 14px;
   flex: 1;
   min-width: 0;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .ns-item__link img {
   flex: none;

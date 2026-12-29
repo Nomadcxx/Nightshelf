@@ -97,9 +97,6 @@ export default {
       if (!this.series) return null
       return { entityType: 'series', series: this.series, progress: this.seriesPercentInProgress, isFinished: this.isSeriesFinished }
     },
-    peekContext() {
-      return { canSelect: false }
-    },
     clickCard(e) {
       if (this.onPressClick()) {
         if (e) {

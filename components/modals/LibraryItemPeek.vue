@@ -1,5 +1,5 @@
 <template>
-  <div v-if="session" ref="root" class="ns-peek fixed inset-0" :style="{ zIndex: 250 }" @pointerdown.self="close" @keydown="onKeydown" role="dialog" aria-modal="true" :aria-label="descriptor.title">
+  <div v-if="session" ref="root" class="ns-peek fixed inset-0" :style="{ zIndex: 250 }" @pointerdown.capture="isOpeningPress = false" @click.capture="dropOpeningClick" @pointerdown.self="close" @keydown="onKeydown" role="dialog" aria-modal="true" :aria-label="descriptor.title">
     <div class="ns-scrim absolute inset-0 bg-black/70" :class="{ 'is-open': isOpen }" @pointerdown="close" />
 
     <!-- The lifted cover. It is rendered at its destination and transformed back
@@ -40,6 +40,8 @@
 import { Dialog } from '@capacitor/dialog'
 import { buildShelfEntityActions } from '@/utils/shelfEntityActions'
 import { computePeekLayout } from '@/utils/libraryPeekSource'
+import { playPayload } from '@/utils/playable'
+import { AbsFileSystem } from '@/plugins/capacitor'
 
 /**
  * The long-press Peek overlay.
@@ -60,6 +62,8 @@ export default {
       layout: null,
       originTransform: null,
       closing: false,
+      /** Until the finger that opened the menu has been lifted and another press has begun. */
+      isOpeningPress: false,
       // The element focus came from, so it can be handed back on close.
       returnFocusEl: null
     }
@@ -129,6 +133,16 @@ export default {
     labelFor(action) {
       return this.$strings[action.labelKey] || action.labelKey
     },
+    /**
+     * Lifting the finger that opened the menu can click whatever has appeared
+     * under it. Keys click with no detail and are let through.
+     */
+    dropOpeningClick(event) {
+      if (!this.isOpeningPress || !event.detail) return
+      this.isOpeningPress = false
+      event.preventDefault()
+      event.stopPropagation()
+    },
     /** Focusable children of the panel, in DOM order. */
     focusableActions() {
       if (!this.$refs.actionList) return []
@@ -158,6 +172,7 @@ export default {
     open() {
       this.closing = false
       this.processing = false
+      this.isOpeningPress = true
       // Captured before the overlay renders, while the card still has focus.
       this.returnFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
 
@@ -257,14 +272,14 @@ export default {
           return this.setFinished(true)
         case 'markNotFinished':
           return this.setFinished(false)
+        case 'removeFromProgress':
+          return this.removeFromProgress()
         case 'discardProgress':
           return this.discardProgress()
         case 'addToPlaylist':
           return this.addToPlaylist()
         case 'removeFromPlaylist':
           return this.removeFromPlaylist()
-        case 'select':
-          return this.selectEntity()
         case 'deleteLocal':
           return this.deleteLocal()
         case 'openWebClient':
@@ -276,7 +291,7 @@ export default {
       }
     },
     async playEntity() {
-      const { type, id, episodeId, localLibraryItemId } = this.descriptor
+      const { type } = this.descriptor
       this.close()
 
       if (type === 'series' || type === 'collection' || type === 'playlist') {
@@ -287,11 +302,14 @@ export default {
       }
 
       await this.$hapticsPlaybackStart()
-      if (localLibraryItemId && this.descriptor.isLocal) {
-        this.$eventBus.$emit('play-item', { libraryItemId: localLibraryItemId, episodeId })
-        return
-      }
-      this.$eventBus.$emit('play-item', { libraryItemId: id, episodeId })
+      this.$eventBus.$emit('play-item', playPayload({ ...this.libraryItem, recentEpisode: this.episode }))
+    },
+    /** Keeps the place, unlike discarding, so there is nothing to confirm. */
+    async removeFromProgress() {
+      await this.$hapticsSelectionChange()
+      await this.$store.dispatch('globals/removeFromProgress', { record: this.session.source.mediaProgress, isConnected: this.context.isConnectedToServer })
+      this.$toast.success(this.$strings.ToastRemovedFromInProgress)
+      this.close()
     },
     async setFinished(isFinished) {
       await this.$hapticsSelectionChange()
@@ -299,7 +317,7 @@ export default {
       if (this.descriptor.isLocal || (this.descriptor.hasLocalCopy && !this.context.isConnectedToServer)) {
         const payload = await this.$db.updateLocalMediaProgressFinished({
           localLibraryItemId: this.descriptor.localLibraryItemId,
-          localEpisodeId: this.session?.source?.localEpisodeId || null,
+          localEpisodeId: this.descriptor.localEpisodeId,
           isFinished
         })
         if (payload?.error) {
@@ -333,10 +351,10 @@ export default {
 
       await this.$hapticsActionWarning()
 
-      const localProgress = this.descriptor.localLibraryItemId ? this.$store.getters['globals/getLocalMediaProgressById'](this.descriptor.localLibraryItemId, this.descriptor.episodeId || undefined) : null
+      const localProgress = this.descriptor.localLibraryItemId ? this.$store.getters['globals/getLocalMediaProgressById'](this.descriptor.localLibraryItemId, this.descriptor.localEpisodeId) : null
       if (localProgress) {
         await this.$db.removeLocalMediaProgress(localProgress.id)
-        this.$store.commit('globals/removeLocalMediaProgressForItem', localProgress.id)
+        this.$store.commit('globals/removeLocalMediaProgress', localProgress.id)
       }
 
       const serverProgress = this.descriptor.serverId ? this.$store.getters['user/getUserMediaProgress'](this.descriptor.serverId, this.descriptor.episodeId || undefined) : null
@@ -370,13 +388,9 @@ export default {
       })
       this.close()
     },
-    selectEntity() {
-      // Selection lives on the shelf that owns the cards, so it is announced
-      // rather than performed here.
-      this.$eventBus.$emit('peek-select-entity', { descriptor: this.descriptor, source: this.session?.source || null })
-      this.close()
-    },
     async deleteLocal() {
+      const local = this.libraryItem.isLocal ? this.libraryItem : this.libraryItem.localLibraryItem
+      const track = this.descriptor.type === 'episode' ? local.media.episodes.find((ep) => ep.id === this.descriptor.localEpisodeId)?.audioTrack : null
       const { value } = await Dialog.confirm({
         title: this.$strings.HeaderConfirm,
         message: this.$strings.MessageConfirmDeleteLocalFiles
@@ -386,7 +400,15 @@ export default {
         return
       }
       await this.$hapticsActionWarning()
-      this.$eventBus.$emit('peek-delete-local', { descriptor: this.descriptor })
+      const result = track ? await AbsFileSystem.deleteTrackFromItem({ id: local.id, trackLocalFileId: track.localFileId, trackContentUrl: track.contentUrl }) : await AbsFileSystem.deleteItem(local)
+      if (track ? !result?.id : !result?.success) {
+        this.$toast.error(this.$strings.ToastRemoveFailed)
+      } else if (track) {
+        this.$eventBus.$emit('new-local-library-item', result)
+      } else {
+        if (!this.libraryItem.isLocal) this.$delete(this.libraryItem, 'localLibraryItem')
+        this.$eventBus.$emit('local-library-item-removed', local.id)
+      }
       this.close()
     }
   },

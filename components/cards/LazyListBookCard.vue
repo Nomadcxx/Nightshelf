@@ -282,9 +282,6 @@ export default {
         seriesId: this.series?.id || null
       }
     },
-    peekContext() {
-      return { canSelect: true }
-    },
     peekCoverSrc() {
       return this.bookCoverSrc
     },

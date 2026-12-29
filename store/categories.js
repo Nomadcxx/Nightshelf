@@ -1,5 +1,9 @@
 import { categoriesOf, clueIn, placeUnsorted } from '@/utils/categories'
+import { booksInCategory } from '@/utils/categoryFilter'
 import { clearSaved, getSaved, save } from '@/utils/savedBooks'
+
+/** The last sorted list asked for, so its pages agree and are not sorted again for each. */
+let sortedList = {}
 
 const PAGE_SIZE = 500
 /** Read before the full pages on a first visit, so a slow connection still shows something soon. */
@@ -77,6 +81,31 @@ export const actions = {
       console.error('[categories] Failed to load books', error)
       if (state.libraryId === libraryId) commit('fail', error)
     }
+  },
+  /**
+   * One page of a category's books, shaped like the server's answer for a
+   * filtered library. Waits until every book is known, or fails like a request.
+   */
+  async page({ state, dispatch, rootState, rootGetters }, { categoryId, orderBy, orderDesc, limit, page = 0 }) {
+    await dispatch('load')
+    // Someone else may have started that load; a saved list can be used while it runs.
+    while (state.isLoading && !state.readAt) await new Promise((resolve) => setTimeout(resolve, 100))
+    if (!state.readAt || state.libraryId !== rootState.libraries.currentLibraryId) throw state.error || new Error('The library has not been read yet')
+
+    const { entries } = state
+    // The first page starts a new list, so progress is current and random is random again.
+    const isSame = sortedList.entries === entries && sortedList.categoryId === categoryId && sortedList.orderBy === orderBy && sortedList.orderDesc === orderDesc
+    if (!page || !isSame) {
+      const books = booksInCategory(entries, categoryId, {
+        orderBy,
+        orderDesc,
+        ignorePrefix: !!rootGetters.getServerSetting('sortingIgnorePrefix'),
+        progressOf: (item) => rootGetters['user/getUserMediaProgress'](item.id)
+      })
+      sortedList = { entries, categoryId, orderBy, orderDesc, books }
+    }
+    const { books } = sortedList
+    return { results: books.slice(page * limit, (page + 1) * limit).map((book) => ({ ...book })), total: books.length }
   },
   /** On signing out: the next person to sign in may not be allowed the same books. */
   async forget({ commit }) {

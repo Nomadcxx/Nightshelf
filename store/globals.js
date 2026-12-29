@@ -2,6 +2,7 @@ import { rememberBook } from '@/utils/coverFallback'
 import { placeholderCover } from '@/utils/placeholderCover'
 import { THEMES, migrateTheme, toHex } from '@/utils/themes'
 import { normalizeMotionPreference, resolveMotionMode } from '@/utils/motionPreference'
+import { CONTINUE_SHELVES, isRemoved, progressKey } from '@/utils/inProgress'
 
 export const state = () => ({
   theme: 'night',
@@ -11,7 +12,7 @@ export const state = () => ({
   /** Cover scheme of the bar above the navigation bar, while it is showing. */
   miniScheme: null,
   // Which part of the library was last open: progress, downloaded or all.
-  librarySection: 'progress',
+  librarySection: 'all',
   isModalOpen: false,
   itemDownloads: [],
   bookshelfListView: false,
@@ -22,6 +23,8 @@ export const state = () => ({
   osPrefersReducedMotion: false,
   series: null,
   localMediaProgress: [],
+  /** Titles taken out of In progress on this phone, and how many seconds in each one was. Persisted via localStore. */
+  removedFromProgress: {},
   lastSearch: null,
   jumpForwardSecondsOptions: [5, 10, 15, 30, 60, 120, 300],
   jumpBackwardsSecondsOptions: [5, 10, 15, 30, 60, 120, 300],
@@ -118,6 +121,19 @@ export const getters = {
       }
       return url.toString()
     },
+  /** Progress of a book or episode as shelves and lists hold it, or null. */
+  progressOf: (state, getters, rootState, rootGetters) => (entity) => {
+    const id = entity.libraryItem?.id || entity.id
+    const isLocal = entity.libraryItem ? entity.libraryItem.isLocal : entity.isLocal
+    const find = isLocal ? getters.getLocalMediaProgressById : rootGetters['user/getUserMediaProgress']
+    return find(id, entity.recentEpisode?.id) || null
+  },
+  /** Shelves without the titles taken out of In progress since they were loaded. */
+  withoutRemoved: (state, getters) => (shelves) =>
+    shelves.map((shelf) => {
+      if (!CONTINUE_SHELVES.includes(shelf.id)) return shelf
+      return { ...shelf, entities: shelf.entities.filter((entity) => !isRemoved(getters.progressOf(entity), state.removedFromProgress)) }
+    }),
   getLocalMediaProgressById:
     (state) =>
     (localLibraryItemId, episodeId = null) => {
@@ -140,10 +156,32 @@ export const actions = {
   async loadLocalMediaProgress({ state, commit }) {
     const mediaProgress = await this.$db.getAllLocalMediaProgress()
     commit('setLocalMediaProgress', mediaProgress)
+  },
+  async loadRemovedFromProgress({ commit }) {
+    commit('setRemovedFromProgress', await this.$localStore.getRemovedFromProgress())
+  },
+  /** Takes a title out of In progress and leaves its place alone. The server is told when it can be. */
+  async removeFromProgress({ state, commit, rootGetters }, { record, isConnected }) {
+    commit('setRemovedFromProgress', { ...state.removedFromProgress, [progressKey(record)]: record.currentTime || 0 })
+    await this.$localStore.setRemovedFromProgress(state.removedFromProgress)
+
+    const onServer = record.libraryItemId && rootGetters['user/getUserMediaProgress'](record.libraryItemId, record.episodeId)
+    if (!isConnected || !onServer) return
+    try {
+      const user = await this.$nativeHttp.get(`/api/me/progress/${onServer.id}/remove-from-continue-listening`)
+      const updated = user?.mediaProgress?.find((progress) => progress.id === onServer.id)
+      if (updated) commit('user/updateUserMediaProgress', updated, { root: true })
+    } catch (error) {
+      // It is still out of the list on this phone.
+      console.error('Server did not take the title out of continue listening', error)
+    }
   }
 }
 
 export const mutations = {
+  setRemovedFromProgress(state, removed) {
+    state.removedFromProgress = removed || {}
+  },
   setLibrarySection(state, section) {
     state.librarySection = section
   },

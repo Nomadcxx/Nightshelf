@@ -21,6 +21,7 @@
 
 <script>
 import { schemeVars } from '@/utils/coverScheme'
+import { CONTINUE_SHELVES } from '@/utils/inProgress'
 
 export default {
   props: {},
@@ -98,17 +99,19 @@ export default {
     currentLibraryIsPodcast() {
       return this.currentLibraryMediaType === 'podcast'
     },
+    currentShelves() {
+      return this.$store.getters['globals/withoutRemoved'](this.shelves)
+    },
     displayedShelves() {
       // The hero consumes the first item of the continue shelf, so with exactly
       // one thing in progress that shelf is left with nothing. Rendering it
       // anyway produces a heading over empty space, which reads as a failed
       // load rather than as an empty state.
-      return this.shelves.filter((shelf) => this.shelfEntities(shelf).length > 0)
+      return this.currentShelves.filter((shelf) => this.shelfEntities(shelf).length > 0)
     },
     /** The server's own idea of what is in progress, or the device's when offline. */
     continueShelf() {
-      const ids = ['continue-listening', 'local-books-continue', 'local-episodes-continue', 'continue-reading']
-      return this.shelves.find((shelf) => ids.includes(shelf.id)) || null
+      return this.currentShelves.find((shelf) => CONTINUE_SHELVES.includes(shelf.id) && shelf.entities.length) || null
     },
     /** What is open in the player, in the shape shelves use. */
     openEntity() {
@@ -307,10 +310,15 @@ export default {
         this.fetchCategories()
       }
     },
+    localLibraryItemRemoved(id) {
+      this.shelves = this.shelves.map((shelf) => ({ ...shelf, entities: shelf.entities.filter((entity) => entity.id !== id) }))
+    },
     initListeners() {
+      this.$eventBus.$on('local-library-item-removed', this.localLibraryItemRemoved)
       this.$eventBus.$on('library-changed', this.libraryChanged)
     },
     removeListeners() {
+      this.$eventBus.$off('local-library-item-removed', this.localLibraryItemRemoved)
       this.$eventBus.$off('library-changed', this.libraryChanged)
     }
   },

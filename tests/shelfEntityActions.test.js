@@ -239,19 +239,13 @@ test('remove from playlist appears only while viewing that playlist', () => {
   assert.ok(idsOf(buildShelfEntityActions(descriptor, { isConnectedToServer: true, playlist: { id: 'pl_1' } })).includes('removeFromPlaylist'))
 })
 
-test('selection is offered only where the shelf supports it', () => {
-  const descriptor = describeShelfEntity({ entityType: 'book', libraryItem: { id: 'li_1', media: { numTracks: 1, metadata: { title: 'X' } } } })
-  assert.ok(!idsOf(buildShelfEntityActions(descriptor, {})).includes('select'))
-  assert.ok(idsOf(buildShelfEntityActions(descriptor, { canSelect: true })).includes('select'))
-})
-
 test('every action carries the fields the UI needs to render it', () => {
   const descriptor = describeShelfEntity({
     entityType: 'book',
     libraryItem: { id: 'li_1', media: { numTracks: 1, metadata: { title: 'X' } }, localLibraryItem: { id: 'll_1' } },
     mediaProgress: { progress: 0.5 }
   })
-  const actions = buildShelfEntityActions(descriptor, { isConnectedToServer: true, canSelect: true })
+  const actions = buildShelfEntityActions(descriptor, { isConnectedToServer: true, inProgress: true })
   assert.ok(actions.length > 0)
   for (const action of actions) {
     assert.equal(typeof action.id, 'string')
@@ -268,7 +262,7 @@ test('actions are emitted grouped, in a stable order', () => {
     libraryItem: { id: 'li_1', media: { numTracks: 1, metadata: { title: 'X' } }, localLibraryItem: { id: 'll_1' } },
     mediaProgress: { progress: 0.5 }
   })
-  const actions = buildShelfEntityActions(descriptor, { isConnectedToServer: true, canSelect: true })
+  const actions = buildShelfEntityActions(descriptor, { isConnectedToServer: true })
   const groupOrder = actions.map((a) => SHELF_ACTION_GROUPS.indexOf(a.group))
   for (let i = 1; i < groupOrder.length; i++) {
     assert.ok(groupOrder[i] >= groupOrder[i - 1], 'groups must not interleave')
@@ -281,7 +275,7 @@ test('action ids are unique within a single build', () => {
     libraryItem: { id: 'li_1', media: { numTracks: 1, metadata: { title: 'X' } }, localLibraryItem: { id: 'll_1' } },
     mediaProgress: { progress: 0.5 }
   })
-  const ids = idsOf(buildShelfEntityActions(descriptor, { isConnectedToServer: true, canSelect: true, playlist: { id: 'p' } }))
+  const ids = idsOf(buildShelfEntityActions(descriptor, { isConnectedToServer: true, playlist: { id: 'p' } }))
   assert.equal(new Set(ids).size, ids.length)
 })
 

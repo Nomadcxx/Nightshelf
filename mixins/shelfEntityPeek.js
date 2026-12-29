@@ -1,3 +1,4 @@
+import { isInProgress } from '@/utils/inProgress'
 import { describeShelfEntity } from '@/utils/shelfEntityActions'
 import { normalizeOriginRect } from '@/utils/libraryPeekSource'
 import { coverTransitionName, runViewTransition } from '@/utils/viewTransition'
@@ -102,6 +103,7 @@ export default {
           // Server-backed actions need both a configured server and a live
           // network, or they present buttons that can only fail.
           isConnectedToServer: !!store.getters['user/getServerAddress'] && !!store.state.networkConnected,
+          inProgress: isInProgress(source.mediaProgress, store.state.globals.removedFromProgress),
           ...this.peekContext()
         },
         coverSrc: this.peekCoverSrc(),

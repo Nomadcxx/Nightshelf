@@ -26,9 +26,9 @@ export default {
     sections() {
       const isPodcast = this.$store.getters['libraries/getCurrentLibraryMediaType'] === 'podcast'
       return [
+        { id: 'all', text: isPodcast ? this.$strings.LabelAllPodcasts : this.$strings.LabelAllBooks },
         { id: 'progress', text: this.$strings.LabelInProgress },
-        { id: 'downloaded', text: this.$strings.LabelDownloaded },
-        { id: 'all', text: isPodcast ? this.$strings.LabelAllPodcasts : this.$strings.LabelAllBooks }
+        { id: 'downloaded', text: this.$strings.LabelDownloaded }
       ]
     }
   },

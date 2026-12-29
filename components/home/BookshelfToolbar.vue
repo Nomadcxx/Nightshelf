@@ -17,7 +17,7 @@
       <ui-icon-btn v-if="isBookLibrary && (showsAllItems || seriesBookPage)" borderless :aria-label="$strings.ButtonMoreOptions" icon="more_vert" @click="showMoreMenuDialog = true" />
     </div>
 
-    <home-library-genre-chips v-if="showsAllItems && isBookLibrary" :filter-by="settings.mobileFilterBy || 'all'" @change="applyGenreChip" />
+    <home-library-category-chips v-if="showsAllItems && isBookLibrary" :filter-by="settings.mobileFilterBy || 'all'" @change="applyCategoryChip" />
 
     <modals-order-modal v-model="showSortModal" :order-by.sync="settings.mobileOrderBy" :descending.sync="settings.mobileOrderDesc" @change="updateOrder" />
     <modals-filter-modal v-model="showFilterModal" :filter-by.sync="settings.mobileFilterBy" @change="updateFilter" />
@@ -152,7 +152,7 @@ export default {
     updateFilter() {
       this.saveSettings()
     },
-    applyGenreChip(value) {
+    applyCategoryChip(value) {
       this.settings.mobileFilterBy = value
       this.saveSettings()
     },

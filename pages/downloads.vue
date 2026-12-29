@@ -48,6 +48,9 @@ export default {
         this.localLibraryItems.push(newItemObj)
       }
     },
+    localLibraryItemRemoved(id) {
+      this.localLibraryItems = this.localLibraryItems.filter((item) => item.id !== id)
+    },
     async init() {
       var items = (await this.$db.getLocalLibraryItems()) || []
       this.localLibraryItems = items.map((lmi) => {
@@ -60,10 +63,12 @@ export default {
   },
   mounted() {
     this.$eventBus.$on('new-local-library-item', this.newLocalLibraryItem)
+    this.$eventBus.$on('local-library-item-removed', this.localLibraryItemRemoved)
     this.init()
   },
   beforeDestroy() {
     this.$eventBus.$off('new-local-library-item', this.newLocalLibraryItem)
+    this.$eventBus.$off('local-library-item-removed', this.localLibraryItemRemoved)
   }
 }
 </script>

@@ -116,6 +116,24 @@ class LocalStorage {
     }
   }
 
+  async setRemovedFromProgress(removed) {
+    try {
+      await Preferences.set({ key: 'removedFromProgress', value: JSON.stringify(removed) })
+    } catch (error) {
+      console.error('[LocalStorage] Failed to save titles removed from In progress', error)
+    }
+  }
+
+  async getRemovedFromProgress() {
+    try {
+      const { value } = (await Preferences.get({ key: 'removedFromProgress' })) || {}
+      return value ? JSON.parse(value) : {}
+    } catch (error) {
+      console.error('[LocalStorage] Failed to read titles removed from In progress', error)
+      return {}
+    }
+  }
+
   async setLastLibraryId(libraryId) {
     try {
       await Preferences.set({ key: 'lastLibraryId', value: libraryId })

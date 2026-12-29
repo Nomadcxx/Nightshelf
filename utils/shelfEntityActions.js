@@ -57,6 +57,8 @@ function describeLibraryItemEntity(type, source) {
 
   const isLocal = !!libraryItem.isLocal
   const localLibraryItem = isLocal ? libraryItem : libraryItem.localLibraryItem || null
+  // A podcast can be on the device without this episode of it.
+  const localEpisode = episode && localLibraryItem ? (isLocal ? episode : (localLibraryItem.media?.episodes || []).find((ep) => ep.serverEpisodeId === episode.id)) || null : null
   const numEpisodes = type === 'podcast' ? (Array.isArray(media.episodes) ? media.episodes.length : media.numEpisodes || 0) : 0
 
   // A podcast as a whole is a container, not something you press play on; its
@@ -76,7 +78,8 @@ function describeLibraryItemEntity(type, source) {
     numItems: numEpisodes,
     isLocal,
     localLibraryItemId: localLibraryItem?.id || null,
-    hasLocalCopy: !!localLibraryItem,
+    localEpisodeId: localEpisode?.id || null,
+    hasLocalCopy: type === 'episode' ? !!localEpisode : !!localLibraryItem,
     // A local-only item has no server counterpart, so server actions must not
     // be offered for it even while the app is online.
     serverId: isLocal ? libraryItem.libraryItemId || null : id,
@@ -145,6 +148,9 @@ function bookLikeActions(descriptor, context, actions) {
   } else {
     actions.push(action('markFinished', 'MessageMarkAsFinished', 'check', 'progress'))
   }
+  if (context.inProgress) {
+    actions.push(action('removeFromProgress', 'LabelRemoveFromInProgress', 'remove', 'progress'))
+  }
   if (descriptor.progress > 0) {
     actions.push(action('discardProgress', 'MessageDiscardProgress', 'replay', 'progress', true))
   }
@@ -156,9 +162,6 @@ function bookLikeActions(descriptor, context, actions) {
     if (context.playlist) {
       actions.push(action('removeFromPlaylist', 'LabelRemoveFromPlaylist', 'remove', 'organize', true))
     }
-  }
-  if (context.canSelect) {
-    actions.push(action('select', 'LabelSelect', 'check_box', 'organize'))
   }
 
   if (descriptor.hasLocalCopy) {
@@ -177,9 +180,6 @@ function bookLikeActions(descriptor, context, actions) {
 
 function podcastActions(descriptor, context, actions) {
   actions.push(action('viewEpisodes', 'LabelEpisodes', 'podcasts', 'primary'))
-  if (context.canSelect) {
-    actions.push(action('select', 'LabelSelect', 'check_box', 'organize'))
-  }
   if (descriptor.hasLocalCopy) {
     actions.push(action('manageLocal', 'ButtonManageLocalFiles', 'folder', 'local'))
   }
@@ -195,7 +195,6 @@ function groupActions(descriptor, context, actions) {
   }
   if (descriptor.type === 'series') {
     actions.push(action('viewSeries', 'LabelViewSeries', 'bookmark', 'info'))
-    if (context.canSelect) actions.push(action('select', 'LabelSelect', 'check_box', 'organize'))
   } else if (descriptor.type === 'playlist') {
     actions.push(action('viewPlaylist', 'LabelViewPlaylist', 'queue_music', 'info'))
   } else {
@@ -206,9 +205,9 @@ function groupActions(descriptor, context, actions) {
 /**
  * Build the ordered action list for a described entity.
  *
- * Context flags gate actions that depend on where the user is rather than on
- * what the entity is: `isConnectedToServer`, `canSelect` (this shelf supports
- * multi-select), and `playlist` (the user is looking at that playlist now).
+ * Context flags gate actions that depend on where things stand rather than on
+ * what the entity is: `isConnectedToServer`, `inProgress` (it is listed there
+ * now), and `playlist` (the user is looking at that playlist now).
  */
 export function buildShelfEntityActions(descriptor, context = {}) {
   if (!descriptor || !SHELF_ENTITY_TYPES.includes(descriptor.type)) return []
