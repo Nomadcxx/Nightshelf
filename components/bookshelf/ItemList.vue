@@ -1,7 +1,7 @@
 <template>
   <div class="px-3 pb-4">
     <ui-state-message v-if="viewState !== 'ready'" :state="viewState" :title-key="section === 'downloaded' ? 'MessageNoDownloads' : 'MessageNothingInProgress'" :body-key="section === 'downloaded' ? 'MessageNoDownloadsHint' : 'MessageNothingInProgressHint'" @retry="load" />
-    <div class="grid gap-2 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
       <cards-item-row v-for="entity in shownEntities" :key="keyOf(entity)" :entity="entity" />
     </div>
   </div>

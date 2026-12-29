@@ -70,6 +70,9 @@ export default {
   background-color: rgb(var(--md-surface-container));
   color: rgb(var(--md-on-surface));
   transition: transform var(--motion-instant) var(--ease-night-out);
+  /* These lists can run to hundreds; rows off screen cost nothing to lay out or paint. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 116px;
 }
 .ns-item.is-pressed {
   transform: scale(var(--press-scale));

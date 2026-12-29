@@ -9,7 +9,7 @@
     </div>
     <ui-btn v-if="showPlayButton" color="filled" class="w-full !min-h-[64px] text-lg mb-4" :loading="playerIsStartingForThisMedia" @click="playClick"><ui-icon :name="playerIsPlaying ? 'pause' : 'play_arrow'" fill :size="32" />{{ playerIsPlaying ? $strings.ButtonPause : $strings.ButtonPlay }}</ui-btn>
     <p v-if="description" class="px-3 mb-4 text-lg leading-relaxed">{{ description }}</p>
-    <div class="grid gap-2">
+    <div class="grid grid-cols-1 gap-2">
       <cards-item-row v-for="entry in rows" :key="entry.key" :entity="entry.entity">
         <ui-icon-btn icon="more_vert" borderless class="-mr-2 -ml-1" :aria-label="$strings.ButtonMoreOptions" @click="showMore(entry.source)" />
       </cards-item-row>

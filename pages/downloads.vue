@@ -6,7 +6,7 @@
     <nuxt-link v-if="downloading.length" to="/downloading" class="ns-row ns-press rounded-3xl bg-secondary-container text-on-secondary-container mb-3"><widgets-spinner-icon /><span class="flex-1 font-bold">{{ $getString('MessageDownloading', [downloading.length === 1 ? $strings.LabelOneItem : $getString('LabelItemsCount', [downloading.length])]) }}</span><ui-icon name="chevron_right" /></nuxt-link>
     <ui-state-message v-if="!localLibraryItems.length" state="empty" title-key="MessageNoDownloads" body-key="MessageNoDownloadsHint" />
 
-    <div class="grid gap-2">
+    <div class="grid grid-cols-1 gap-2">
       <cards-item-row v-for="item in localLibraryItems" :key="item.id" :entity="item">
         <ui-icon-btn icon="more_vert" borderless class="-mr-2 -ml-1" :aria-label="$strings.ButtonMoreOptions" @click="$router.push(`/localMedia/item/${item.id}`)" />
       </cards-item-row>
