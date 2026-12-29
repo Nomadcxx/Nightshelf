@@ -1,6 +1,6 @@
 <template>
-  <div v-if="playbackSession" :style="fieldVars">
-    <div v-show="showMini" class="ns-mini" @touchstart.passive="touchstart" @touchend.passive="touchend">
+  <div v-if="playbackSession">
+    <div v-show="showMini" class="ns-mini" :style="miniVars" @touchstart.passive="touchstart" @touchend.passive="touchend">
       <button type="button" class="ns-mini__open" :aria-label="`${$strings.LabelOpenPlayer}: ${mediaTitle}`" @click="expandToFullscreen">
         <img :src="coverSrc" alt="" />
         <span class="min-w-0 flex-1">
@@ -97,6 +97,7 @@ import { Capacitor } from '@capacitor/core'
 import { Dialog } from '@capacitor/dialog'
 import { AbsAudioPlayer } from '@/plugins/capacitor'
 import coverColors from '@/mixins/coverColors'
+import { schemeVars } from '@/utils/coverScheme'
 import { chapterAt, prettyDuration } from '@/utils/duration'
 
 export default {
@@ -143,12 +144,6 @@ export default {
       handler(schemes) {
         this.$store.commit('globals/setScreenScheme', { owner: 'player', schemes })
       }
-    },
-    miniScheme: {
-      immediate: true,
-      handler(scheme) {
-        this.$store.commit('globals/setMiniScheme', scheme)
-      }
     }
   },
   computed: {
@@ -175,8 +170,9 @@ export default {
     screenSchemes() {
       return this.showFullscreen && this.playbackSession ? this.coverSchemes : null
     },
-    miniScheme() {
-      return this.showMini && this.playbackSession ? this.coverSchemes.deck : null
+    /** The bar belongs to the screen it sits on. The cover in it says which book it is. */
+    miniVars() {
+      return schemeVars(this.$store.getters['globals/screenScheme'])
     },
     bookCoverAspectRatio() {
       return this.$store.getters['libraries/getBookCoverAspectRatio']
@@ -499,7 +495,6 @@ export default {
     this.stopPlayInterval()
     if (this.playbackSession) this.closePlayback()
     this.$store.commit('globals/setScreenScheme', { owner: 'player', schemes: null })
-    this.$store.commit('globals/setMiniScheme', null)
     this.$eventBus.$off('minimize-player', this.collapseFullscreen)
     this.$eventBus.$off('open-player', this.expandToFullscreen)
     this.$eventBus.$off('toggle-playback', this.playPauseClick)
@@ -517,7 +512,8 @@ export default {
   gap: 8px;
   height: 72px;
   padding: 8px 12px 8px 8px;
-  background-color: rgb(var(--md-surface));
+  background-color: rgb(var(--md-surface-container-high));
+  transition: background-color var(--motion-ui) linear;
 }
 .ns-mini__open {
   display: flex;

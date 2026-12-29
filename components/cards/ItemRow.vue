@@ -1,5 +1,5 @@
 <template>
-  <article class="ns-item" :class="{ 'is-pressed': isPressed }" :style="isOpen ? fieldVars : null">
+  <article class="ns-item" :class="{ 'is-pressed': isPressed, 'is-open': isOpen }">
     <nuxt-link
       :to="itemPath"
       class="ns-item__link"
@@ -28,22 +28,17 @@
 </template>
 
 <script>
-import coverColors from '@/mixins/coverColors'
 import libraryPressInteraction from '@/mixins/libraryPressInteraction'
 import playableEntity from '@/mixins/playableEntity'
 import shelfEntityPeek from '@/mixins/shelfEntityPeek'
 import { prettyDuration } from '@/utils/duration'
 
 export default {
-  mixins: [coverColors, playableEntity, libraryPressInteraction, shelfEntityPeek],
+  mixins: [playableEntity, libraryPressInteraction, shelfEntityPeek],
   props: {
     entity: { type: Object, required: true }
   },
   computed: {
-    /** Only the open book is coloured, so only its cover is read. */
-    coverColorUrl() {
-      return this.isOpen ? this.coverSrc : null
-    },
     timeLeft() {
       return prettyDuration(this.duration - this.currentTime)
     }
@@ -79,8 +74,11 @@ export default {
 .ns-item.is-pressed {
   transform: scale(var(--press-scale));
 }
-.ns-item[style] {
-  background-color: rgb(var(--md-surface));
+.ns-item.is-open {
+  background-color: rgb(var(--md-secondary-container));
+}
+.ns-item.is-open p {
+  color: rgb(var(--md-on-secondary-container));
 }
 .ns-item__link {
   display: flex;
@@ -107,7 +105,7 @@ export default {
   border-radius: 28px;
   background-color: rgb(var(--md-surface-container-highest));
 }
-.ns-item[style] .ns-item__play {
+.ns-item.is-open .ns-item__play {
   background-color: rgb(var(--md-primary));
   color: rgb(var(--md-on-primary));
 }

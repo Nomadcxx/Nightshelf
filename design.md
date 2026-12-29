@@ -30,12 +30,12 @@ Two themes, both dark:
 - Black's canvas is exactly `#000000`. Any other value lights the pixels.
 - Terminal, Graphite and Ember were removed. `migrateTheme()` moves their users to Night.
 
-**Cover colours** apply to Home, the player, the book page and the open book's row in
-the library. Everything else keeps the theme.
+**One palette per screen.** A screen about one book (Home with a book open, the player, the
+book page) is painted from its cover. Every other screen keeps the theme.
 
-The navigation bar belongs to the book directly above it: the mini player's if it is
-showing, otherwise the screen's, otherwise the theme. Sheets and the system bars follow the
-same rule, so one screen never shows two accents. The bar is a quiet `surface-container`,
+The navigation bar, the mini player, sheets and the system bars take the palette of the
+screen they are on, never that of the book playing. In a list, the open book's row and the
+mini player are told apart by artwork and the accent, not by a colour of their own. The bar is a quiet `surface-container`,
 with a `secondary-container` pill and the accent on the icon and label only; filled accent
 is kept for the thing you came to press.
 

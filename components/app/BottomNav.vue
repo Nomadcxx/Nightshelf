@@ -16,7 +16,7 @@ import { schemeVars } from '@/utils/coverScheme'
 export default {
   computed: {
     colors() {
-      return schemeVars(this.$store.getters['globals/navScheme'])
+      return schemeVars(this.$store.getters['globals/screenScheme'])
     },
     downloading() {
       return this.$store.state.globals.itemDownloads.length

@@ -9,8 +9,6 @@ export const state = () => ({
   // Colours that cover-coloured screens want behind the system bars, newest last.
   /** Cover schemes of the screens showing one, topmost last. */
   screenSchemes: [],
-  /** Cover scheme of the bar above the navigation bar, while it is showing. */
-  miniScheme: null,
   // Which part of the library was last open: progress, downloaded or all.
   librarySection: 'all',
   isModalOpen: false,
@@ -47,15 +45,13 @@ export const getters = {
     const schemes = state.screenSchemes[state.screenSchemes.length - 1]?.schemes
     return schemes ? toHex(schemes.field.surface) : null
   },
-  /** Roles for whatever opens over the screen on top, or null for the theme's own. */
+  /** Roles for everything around the screen on top: sheets, the mini player and the navigation bar. Null for the theme's own. */
   screenScheme: (state) => state.screenSchemes[state.screenSchemes.length - 1]?.schemes.deck || null,
-  /** Roles for the navigation bar: it belongs to the book directly above it. */
-  navScheme: (state, getters) => state.miniScheme || getters.screenScheme,
   /** What is next to each system bar. The bottom one is the navigation bar's colour unless a screen covers it. */
   systemBarColors: (state, getters) => {
     const { statusBar, roles } = THEMES[migrateTheme(state.theme)]
     const covered = state.screenSchemes[state.screenSchemes.length - 1]?.owner === 'player'
-    const bottom = covered ? getters.screenScheme.surface : (getters.navScheme || roles)['surface-container']
+    const bottom = covered ? getters.screenScheme.surface : (getters.screenScheme || roles)['surface-container']
     return { top: getters.chromeColor || statusBar, bottom: toHex(bottom) }
   },
   // Single source of truth for whether spatial motion runs: 'full' or 'reduced'.
@@ -188,9 +184,6 @@ export const mutations = {
   setScreenScheme(state, { owner, schemes }) {
     const others = state.screenSchemes.filter((entry) => entry.owner !== owner)
     state.screenSchemes = schemes ? [...others, { owner, schemes }] : others
-  },
-  setMiniScheme(state, scheme) {
-    state.miniScheme = scheme
   },
   setTheme(state, theme) {
     state.theme = theme
