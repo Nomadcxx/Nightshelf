@@ -54,8 +54,8 @@ user configures and to nothing else.
 ### Fork distinctiveness
 
 Own package name so it installs beside upstream, own display name, own icon and
-feature graphic, and screenshots captured from this build against a
-public-domain LibriVox library rather than copied from upstream. Upstream
+feature graphic, and screenshots captured from this build with a demo library of
+public-domain LibriVox recordings rather than copied from upstream. Upstream
 authorship, the GPL-3.0 licence and the notices are kept, every change is in the
 commit history, and the description states that Audiobookshelf neither endorses
 nor supports the fork.

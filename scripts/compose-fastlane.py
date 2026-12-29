@@ -5,15 +5,9 @@ Build the Fastlane metadata images that F-Droid and IzzyOnDroid read.
 Both repos pick the Fastlane tree from the same tag they build the app from,
 so this runs before tagging, not after.
 
-The only real transform is the aspect ratio. IzzyOnDroid asks that a phone
-screenshot be at most 2:1 high, and every modern phone is taller than that --
-the Pixel 8 Pro captures here are 1008x2244, or 2.226:1. Cropping would cost
-the player controls at the bottom of the frame, so the frames are matted
-sideways instead: nothing is lost and the ratio lands on exactly 2:1.
-
-The mat colour is the Night canvas, which is also what the status and
-navigation bands in every capture are already filled with, so the mat reads as
-a continuation of the system bars rather than as a border bolted on.
+IzzyOnDroid asks that a phone screenshot be at most 2:1 high. The captures in
+docs/screenshots are exactly that; anything taller is matted sideways rather than
+cropped, so nothing is lost.
 """
 from PIL import Image
 import pathlib
@@ -27,21 +21,18 @@ OUT = ROOT / 'fastlane' / 'metadata' / 'android' / 'en-US' / 'images'
 MAT = (33, 35, 55)  # #212337, the Night canvas
 MAX_RATIO = 2.0
 
-# The F-Droid client shows these as a horizontal strip and most people stop
-# after two, so the two claims that distinguish this fork go first: shelves
-# dense enough to fit four covers per row, then the long-press panel. Home is
-# fourth rather than first because its Continue Listening rail is half empty
-# on a fresh library, which is a poor frame to lead with.
+# The F-Droid client shows these as a horizontal strip and most people stop after
+# two, so what sets this fork apart goes first: the cover's colours and the wave,
+# then categories.
 SCREENS = [
-    'rails',
+    'home',
+    'categories',
     'peek',
     'player',
-    'home',
-    'drawer',
-    'theme-black',
-    'theme-terminal',
-    'theme-graphite',
-    'theme-ember',
+    'library',
+    'item',
+    'progress',
+    'library-black',
 ]
 
 

@@ -26,11 +26,11 @@
 
 ## Screenshots
 
-<a href="docs/screens.png"><img src="docs/screens.png" alt="Home, shelves, the long-press panel and the player" /></a>
+<a href="docs/screens.png"><img src="docs/screens.png" alt="Home, categories, the long-press panel and the player" /></a>
 
 ## Themes
 
-Night and Black. Black is genuinely `#000000`, so the pixels are off rather than dark. Screenshots use a public-domain LibriVox library.
+Night and Black. Black is genuinely `#000000`, so the pixels are off rather than dark. The screenshots show public-domain recordings from [LibriVox](https://librivox.org), with LibriVox's own covers.
 
 ## Features
 

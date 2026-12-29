@@ -113,8 +113,8 @@ F-Droid asks forks to distinguish themselves. NightShelf does:
 
 - Own package name, `com.nightshelf.app`, so it installs beside upstream
 - Own display name, icon and feature graphic
-- Own screenshots and descriptions, captured from this build against a
-  public-domain LibriVox library
+- Own screenshots and descriptions, captured from this build with a
+  demo library of public-domain LibriVox recordings
 - Upstream authorship, the GPL-3.0 licence and the notices all kept, with every
   change in the commit history
 - The description says that Audiobookshelf neither endorses nor supports it
