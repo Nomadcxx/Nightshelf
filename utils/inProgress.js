@@ -20,6 +20,22 @@ export function isRemoved(record, removed) {
   return place !== undefined && Math.abs((record.currentTime || 0) - place) < 1
 }
 
+/** How long a title goes unplayed before "Clear old titles" takes it. */
+export const OLD_AFTER_DAYS = 90
+
+/** Whether a title was last played long enough ago to be cleared. A record with no date is left alone. */
+export function isOld(record, now = Date.now()) {
+  return record.lastUpdate > 0 && now - record.lastUpdate > OLD_AFTER_DAYS * 24 * 60 * 60 * 1000
+}
+
+/**
+ * What to send the server so that a title is only hidden. Its own rules would also
+ * finish a book in its last seconds and make every title look played today.
+ */
+export function hideOnServer(record) {
+  return { libraryItemId: record.libraryItemId, episodeId: record.episodeId || undefined, hideFromContinueListening: true, lastUpdate: record.lastUpdate, markAsFinishedTimeRemaining: -1e9 }
+}
+
 /** Whether a title is part way through and still wanted in the list. */
 export function isInProgress(record, removed) {
   if (!record || record.isFinished || isRemoved(record, removed)) return false

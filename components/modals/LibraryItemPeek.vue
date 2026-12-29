@@ -307,7 +307,7 @@ export default {
     /** Keeps the place, unlike discarding, so there is nothing to confirm. */
     async removeFromProgress() {
       await this.$hapticsSelectionChange()
-      await this.$store.dispatch('globals/removeFromProgress', { record: this.session.source.mediaProgress, isConnected: this.context.isConnectedToServer })
+      await this.$store.dispatch('globals/removeFromProgress', { records: [this.session.source.mediaProgress], isConnected: this.context.isConnectedToServer })
       this.$toast.success(this.$strings.ToastRemovedFromInProgress)
       this.close()
     },

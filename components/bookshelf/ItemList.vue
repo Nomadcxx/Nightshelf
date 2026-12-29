@@ -8,8 +8,9 @@
 </template>
 
 <script>
+import { Dialog } from '@capacitor/dialog'
 import { resolveViewState } from '@/utils/appStates'
-import { isInProgress } from '@/utils/inProgress'
+import { OLD_AFTER_DAYS, isInProgress, isOld } from '@/utils/inProgress'
 
 /** The In progress and Downloaded parts of the library: short lists, shown as rows you can play from. */
 export default {
@@ -62,6 +63,21 @@ export default {
     emitTotal() {
       this.$eventBus.$emit('bookshelf-total-entities', this.shownEntities.length)
     },
+    async clearOld() {
+      const old = this.shownEntities.map(this.$store.getters['globals/progressOf']).filter((record) => record && isOld(record))
+      if (!old.length) {
+        this.$toast.success(this.$getString('ToastNoOldTitles', [OLD_AFTER_DAYS]))
+        return
+      }
+      const { value } = await Dialog.confirm({
+        title: this.$strings.ButtonClearOldTitles,
+        message: this.$getString('MessageConfirmClearOldTitles', [OLD_AFTER_DAYS, this.$formatNumber(old.length), this.$formatNumber(this.shownEntities.length)])
+      })
+      if (!value) return
+      await this.$hapticsSelectionChange()
+      await this.$store.dispatch('globals/removeFromProgress', { records: old, isConnected: this.online })
+      this.$toast.success(this.$strings.ToastClearedOldTitles)
+    },
     localInProgress(localItems) {
       const found = []
       for (const item of localItems) {
@@ -102,12 +118,14 @@ export default {
   mounted() {
     this.$eventBus.$on('new-local-library-item', this.load)
     this.$eventBus.$on('local-library-item-removed', this.load)
+    this.$eventBus.$on('clear-old-titles', this.clearOld)
     this.load()
   },
   beforeDestroy() {
     this.requestId++
     this.$eventBus.$off('new-local-library-item', this.load)
     this.$eventBus.$off('local-library-item-removed', this.load)
+    this.$eventBus.$off('clear-old-titles', this.clearOld)
   }
 }
 </script>

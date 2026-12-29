@@ -14,7 +14,7 @@
         <ui-icon-btn borderless :aria-label="$strings.ButtonChangeLibraryView" :icon="!bookshelfListView ? 'view_list' : 'grid_view'" @click="changeView" />
         <ui-icon-btn borderless :aria-label="$strings.LabelDownload" icon="download" @click="downloadSeries" />
       </template>
-      <ui-icon-btn v-if="isBookLibrary && (showsAllItems || seriesBookPage)" borderless :aria-label="$strings.ButtonMoreOptions" icon="more_vert" @click="showMoreMenuDialog = true" />
+      <ui-icon-btn v-if="menuItems.length" borderless :aria-label="$strings.ButtonMoreOptions" icon="more_vert" @click="showMoreMenuDialog = true" />
     </div>
 
     <home-library-category-chips v-if="showsAllItems && isBookLibrary" :filter-by="settings.mobileFilterBy || 'all'" @change="applyCategoryChip" />
@@ -114,7 +114,10 @@ export default {
       return this.$store.getters['libraries/getCurrentLibraryMediaType'] === 'podcast'
     },
     menuItems() {
-      if (!this.isBookLibrary) return []
+      if (this.page === 'library' && this.librarySection === 'progress') {
+        return this.totalEntities ? [{ text: this.$strings.ButtonClearOldTitles, value: 'clear_old_titles', icon: 'history' }] : []
+      }
+      if (!this.isBookLibrary || !(this.showsAllItems || this.seriesBookPage)) return []
 
       if (this.seriesBookPage) {
         return [
@@ -144,6 +147,8 @@ export default {
       } else if (action === 'collapse_subseries') {
         this.settings.collapseBookSeries = !this.settings.collapseBookSeries
         this.saveSettings()
+      } else if (action === 'clear_old_titles') {
+        this.$eventBus.$emit('clear-old-titles')
       }
     },
     updateOrder() {

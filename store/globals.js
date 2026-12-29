@@ -2,7 +2,7 @@ import { rememberBook } from '@/utils/coverFallback'
 import { placeholderCover } from '@/utils/placeholderCover'
 import { THEMES, migrateTheme, toHex } from '@/utils/themes'
 import { normalizeMotionPreference, resolveMotionMode } from '@/utils/motionPreference'
-import { CONTINUE_SHELVES, isRemoved, progressKey } from '@/utils/inProgress'
+import { CONTINUE_SHELVES, hideOnServer, isRemoved, progressKey } from '@/utils/inProgress'
 
 export const state = () => ({
   theme: 'night',
@@ -156,20 +156,20 @@ export const actions = {
   async loadRemovedFromProgress({ commit }) {
     commit('setRemovedFromProgress', await this.$localStore.getRemovedFromProgress())
   },
-  /** Takes a title out of In progress and leaves its place alone. The server is told when it can be. */
-  async removeFromProgress({ state, commit, rootGetters }, { record, isConnected }) {
-    commit('setRemovedFromProgress', { ...state.removedFromProgress, [progressKey(record)]: record.currentTime || 0 })
+  /** Takes titles out of In progress and leaves their places alone. The server is told when it can be. */
+  async removeFromProgress({ state, commit, rootGetters }, { records, isConnected }) {
+    const places = Object.fromEntries(records.map((record) => [progressKey(record), record.currentTime || 0]))
+    commit('setRemovedFromProgress', { ...state.removedFromProgress, ...places })
     await this.$localStore.setRemovedFromProgress(state.removedFromProgress)
 
-    const onServer = record.libraryItemId && rootGetters['user/getUserMediaProgress'](record.libraryItemId, record.episodeId)
-    if (!isConnected || !onServer) return
+    const onServer = records.map((record) => record.libraryItemId && rootGetters['user/getUserMediaProgress'](record.libraryItemId, record.episodeId)).filter(Boolean)
+    if (!isConnected || !onServer.length) return
     try {
-      const user = await this.$nativeHttp.get(`/api/me/progress/${onServer.id}/remove-from-continue-listening`)
-      const updated = user?.mediaProgress?.find((progress) => progress.id === onServer.id)
-      if (updated) commit('user/updateUserMediaProgress', updated, { root: true })
+      await this.$nativeHttp.patch('/api/me/progress/batch/update', onServer.map(hideOnServer))
+      onServer.forEach((record) => commit('user/updateUserMediaProgress', { ...record, hideFromContinueListening: true }, { root: true }))
     } catch (error) {
-      // It is still out of the list on this phone.
-      console.error('Server did not take the title out of continue listening', error)
+      // They are still out of the list on this phone.
+      console.error('Server did not take the titles out of continue listening', error)
     }
   }
 }
